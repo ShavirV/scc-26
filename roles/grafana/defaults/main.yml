@@ -1,0 +1,6 @@
+---
+grafana_version: "11.4.0"               # pinned; VERIFY it exists in rpm.grafana.com before first run
+grafana_port: 3000
+grafana_anonymous_admin: true           # frictionless: open the dashboards without a login
+grafana_admin_password: admin           # override in vault.yml if anonymous access is turned off
+grafana_prometheus_url: "http://localhost:{{ prometheus_port | default(9090) }}"

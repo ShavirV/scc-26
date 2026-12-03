@@ -1,0 +1,24 @@
+---
+tuning_tuned_profile: hpc-amd           # defined in templates/tuned.conf.j2
+tuning_governor: performance
+tuning_thp: always                      # always|madvise|never; measure per benchmark (llama.cpp/WRF may differ)
+tuning_smt: "on"                        # "on"|"off". 16 cores/node: SMT-off is a standard HPL experiment
+tuning_numa_balancing: 0
+tuning_swappiness: 1
+tuning_kernel_args:
+  - mitigations=off                     # performance over security: no CPU vulnerability mitigations
+tuning_allow_reboot: false              # true = reboot automatically when kernel args change
+tuning_limits:
+  - {item: memlock, value: unlimited}
+  - {item: stack, value: unlimited}
+  - {item: nofile, value: 1048576}
+  - {item: nproc, value: unlimited}
+tuning_sysctl:
+  net.core.rmem_max: 268435456
+  net.core.wmem_max: 268435456
+  net.ipv4.tcp_rmem: "4096 87380 134217728"
+  net.ipv4.tcp_wmem: "4096 65536 134217728"
+  net.core.netdev_max_backlog: 250000
+  net.ipv4.tcp_congestion_control: htcp
+  vm.max_map_count: 1048576
+  kernel.pid_max: 4194304

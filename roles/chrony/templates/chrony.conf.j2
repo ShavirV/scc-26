@@ -1,0 +1,13 @@
+# {{ ansible_managed }}
+{% if inventory_hostname in groups['head'] %}
+{% for s in chrony_upstream %}
+pool {{ s }} iburst
+{% endfor %}
+allow {{ cluster_subnet }}
+local stratum 10
+{% else %}
+server {{ hostvars[head_node].cluster_ip }} iburst prefer
+{% endif %}
+makestep 1.0 3
+driftfile /var/lib/chrony/drift
+rtcsync

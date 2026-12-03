@@ -1,0 +1,9 @@
+# {{ ansible_managed }}
+export HPC_ROOT={{ hpc_root }}
+case ":$PATH:" in *":/usr/local/bin:"*) ;; *) export PATH=/usr/local/bin:$PATH ;; esac
+if [ -r /etc/profile.d/z00_lmod.sh ] && ! type module >/dev/null 2>&1; then
+    . /etc/profile.d/z00_lmod.sh
+fi
+if type module >/dev/null 2>&1; then
+    module use "{{ hpc_root }}/modulefiles"
+fi

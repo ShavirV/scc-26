@@ -1,0 +1,13 @@
+---
+# Full deployment. Run a single component with tags, e.g.:
+#   ansible-playbook playbooks/site.yml --tags slurm
+#   ansible-playbook playbooks/site.yml --tags build          # compile software stacks (slow)
+#   ansible-playbook playbooks/site.yml --limit compute1 --tags tuning
+- name: Infrastructure
+  ansible.builtin.import_playbook: infrastructure.yml
+- name: Services (Lmod, Munge, Slurm)
+  ansible.builtin.import_playbook: services.yml
+- name: Monitoring
+  ansible.builtin.import_playbook: monitoring.yml
+- name: Software build infrastructure
+  ansible.builtin.import_playbook: software.yml

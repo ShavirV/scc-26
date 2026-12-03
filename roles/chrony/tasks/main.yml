@@ -1,0 +1,13 @@
+---
+- name: Configure chrony
+  ansible.builtin.template:
+    src: chrony.conf.j2
+    dest: /etc/chrony.conf
+    mode: "0644"
+  notify: Restart chronyd
+
+- name: Enable chronyd
+  ansible.builtin.systemd_service:
+    name: chronyd
+    state: started
+    enabled: true

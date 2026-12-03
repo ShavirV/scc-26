@@ -1,0 +1,79 @@
+# Software stacks and packages
+
+## Recipe: `software/packages/<name>/package.yml`
+
+```yaml
+name: openblas
+kind: library                 # compiler | mpi | library | tool
+provides: [blas, lapack]      # capabilities (c cxx fortran openmp mpi blas lapack fft hdf5 netcdf ...)
+requires: {compiler: true, mpi: false}      # mpi: true | false | optional (use the stack's MPI if it has one)
+compilers: [gcc, aocc]        # optional: restrict supported compilers
+tuned: false                  # true (default): profile is part of the variant; false: install ignores the profile
+versions:
+  "0.3.28":
+    url: https://...tar.gz    # or vendor_file: <archive in $HPC_ROOT/cache/vendor>, or system_prefix: /opt/rh/...
+    sha256: <64 hex>          # empty = unpinned (build refused without --trust-first-use)
+options:                      # recipe-specific switches; non-default values become part of the variant
+  threading: {default: openmp, values: [openmp, pthreads]}
+env:                          # rendered into env.json + the Lmod modulefile; {prefix} is substituted
+  setenv: {HPC_BLAS_LIBS: "-L{prefix}/lib -Wl,-rpath,{prefix}/lib -lopenblas"}
+  prepend_path: {LD_LIBRARY_PATH: "{prefix}/lib"}
+```
+
+`build.sh` receives: `HPC_PREFIX`, `HPC_SRC_DIR` (extracted source), `HPC_BUILD_DIR` (scratch), `HPC_JOBS`,
+`HPC_VERSION`, `HPC_OPT_<OPTION>`, `HPC_OPT_FLAGS` (profile flags), `HPC_COMPILER_FAMILY`, `HPC_DEP_<PKG>_ROOT`, and
+the environment of the already-built stack components (`CC`, `MPICC`, ...). It must install into `$HPC_PREFIX`.
+Recipes run with `bash -e -o pipefail`; logs go to `$HPC_ROOT/sw/.logs/`.
+
+Recipes shipped: `gcc` (gcc-toolset-14 from the OS), `openmpi`, `mpich`, `openblas`, `blis`, `fftw`, and the
+vendor-staged **unverified** `aocc` and `aocl` (see below). To add one, copy the closest recipe. Planned gaps, needed by
+nationals benchmarks: parallel `hdf5` (SPECFEM3D), `netcdf-c`/`netcdf-fortran` (WRF), `llvm`.
+
+### Vendor archives (AOCC, AOCL)
+AMD downloads need a licence click-through. Download once, put the file in `$HPC_ROOT/cache/vendor/` with the name the
+recipe expects (`aocc-compiler-5.0.0.tar`, `aocl-linux-gcc-5.0.0.tar.gz`, `aocl-linux-aocc-5.0.0.tar.gz`).
+These two recipes were written from AMD's documentation and **never run**: check install layout and library names on first build.
+
+## Stack: `software/stacks/<name>.yml`
+
+```yaml
+name: os-gcc14-ompi5-openblas      # must equal the file name
+class: open                        # open | vendor   (nationals HPL/HPCG: one run of each)
+compiler: gcc@14
+profile: znver5                    # key in software/profiles.yml
+mpi: openmpi@5.0.6                 # optional
+libs: [openblas@0.3.28, fftw@3.3.10]
+options: {openblas: {target: SKYLAKEX}}   # optional per-package overrides
+```
+
+Shipped stacks cover: open (GCC + OpenMPI/MPICH + OpenBLAS/BLIS + FFTW), vendor (AOCC + OpenMPI + AOCL) and
+GCC + AOCL (separates the library effect from the compiler effect). **None of these is "the best": they are the
+candidates to measure.** Create more by copying a file, e.g. an OpenBLAS `target` comparison or a `znver4`-profile stack.
+
+```bash
+hpc sw check                          # validate all stacks/recipes
+hpc sw plan --stack S                 # what is installed / missing
+hpc sw fetch --stack S [--trust-first-use]
+hpc sw build --stack S [-j 16] [--force] [--trust-first-use]
+hpc env --stack S                     # shell exports equal to `module load stack/S`
+module load stack/S                   # interactive use (also: compiler/MPI/library modules individually)
+```
+
+## The environment contract (what benchmarks may rely on)
+
+| Variable | Meaning |
+|---|---|
+| `CC CXX FC F77 F90`, `HPC_COMPILER_FAMILY` (`gcc`\|`llvm`) | compiler of the stack |
+| `HPC_OPT_FLAGS`, `HPC_PROFILE` | profile flags for that family |
+| `MPICC MPICXX MPIFC MPIRUN`, `MPI_HOME`, `HPC_MPI_NAME` | MPI (only if the stack has one) |
+| `HPC_BLAS_CFLAGS HPC_BLAS_LIBS HPC_LAPACK_LIBS HPC_BLAS_NAME` | BLAS/LAPACK link line |
+| `HPC_FFT_CFLAGS HPC_FFT_LIBS HPC_FFT_NAME` | FFT link line |
+| `HPC_STACK`, `HPC_STACK_CLASS` | identity of the stack |
+
+Do not hard-code library names in a benchmark; use these. Add a new variable by setting it in the recipes that provide it.
+
+## Zen 5 notes
+- Rocky 9.5's system GCC 11 does not know `-march=znver5`; `gcc-toolset-14` does, hence it is the baseline compiler.
+- Which BLAS wins on Zen 5, and whether OpenBLAS 0.3.28's kernels for it are good, is an open question.
+  Measure with `blas-dgemm` (OpenBLAS `target` values, BLIS `config`, AOCL) before choosing for HPL.
+- Nothing measured on Intel in the preparation round is assumed to hold here.

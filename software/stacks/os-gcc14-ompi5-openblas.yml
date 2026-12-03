@@ -1,0 +1,8 @@
+---
+name: os-gcc14-ompi5-openblas
+class: open
+description: "Open source: GCC 14 + OpenMPI 5 + OpenBLAS + FFTW"
+compiler: gcc@14
+profile: znver5
+mpi: openmpi@5.0.6
+libs: [openblas@0.3.28, fftw@3.3.10]

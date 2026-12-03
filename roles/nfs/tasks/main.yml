@@ -1,0 +1,44 @@
+---
+- name: NFS server (head)
+  when: nfs_exports | length > 0
+  block:
+    - name: Export directories exist
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        mode: "0755"
+      loop: "{{ nfs_exports }}"
+      loop_control: {label: "{{ item.path }}"}
+
+    - name: Raise nfsd thread count
+      ansible.builtin.copy:
+        dest: /etc/nfs.conf.d/90-hpc.conf
+        content: "[nfsd]\nthreads={{ nfs_server_threads }}\n"
+        mode: "0644"
+      notify: Restart nfs-server
+
+    - name: Write /etc/exports.d/hpc.exports
+      ansible.builtin.copy:
+        dest: /etc/exports.d/hpc.exports
+        content: |
+          {% for e in nfs_exports %}
+          {{ e.path }} {{ e.clients | default(cluster_subnet) }}({{ e.options | default(nfs_export_options) }})
+          {% endfor %}
+        mode: "0644"
+      notify: Re-export
+
+    - name: Enable nfs-server
+      ansible.builtin.systemd_service:
+        name: nfs-server
+        state: started
+        enabled: true
+
+- name: NFS client mounts (compute)
+  ansible.posix.mount:
+    path: "{{ item.path }}"
+    src: "{{ item.src }}"
+    fstype: nfs4
+    opts: "{{ item.opts | default(nfs_mount_options) }}"
+    state: mounted
+  loop: "{{ nfs_mounts }}"
+  loop_control: {label: "{{ item.path }}"}

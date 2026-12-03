@@ -1,0 +1,5 @@
+---
+network_connections: []                 # see inventories/cluster/group_vars/{head,compute}.yml
+network_nat_enabled: false
+network_wan_ifname: ""
+network_manage_hosts: true

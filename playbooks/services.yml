@@ -1,0 +1,14 @@
+---
+# Lmod, Munge, Slurm. Needs infrastructure.yml first (NFS-shared /opt/hpc).
+- name: Environment modules
+  hosts: hpc_nodes
+  become: true
+  roles:
+    - {role: lmod, tags: [lmod, services]}
+
+- name: Munge and Slurm
+  hosts: hpc_nodes
+  become: true
+  roles:
+    - {role: munge, tags: [munge, services]}
+    - {role: slurm, tags: [slurm, services]}

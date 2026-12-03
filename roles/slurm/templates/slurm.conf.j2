@@ -1,0 +1,24 @@
+# {{ ansible_managed }}
+ClusterName={{ slurm_cluster_name }}
+SlurmctldHost={{ head_node }}
+SlurmUser=slurm
+MpiDefault={{ slurm_mpi_default }}
+ProctrackType=proctrack/cgroup
+TaskPlugin=task/affinity,task/cgroup
+SelectType=select/cons_tres
+SelectTypeParameters=CR_Core_Memory
+SchedulerType=sched/backfill
+ReturnToService=2
+StateSaveLocation=/var/spool/slurm/ctld
+SlurmdSpoolDir=/var/spool/slurm/d
+SlurmctldLogFile=/var/log/slurm/slurmctld.log
+SlurmdLogFile=/var/log/slurm/slurmd.log
+AccountingStorageType=accounting_storage/none
+JobAcctGatherType=jobacct_gather/cgroup
+SlurmctldTimeout=120
+SlurmdTimeout=300
+{% for h in groups['hpc_nodes'] %}
+NodeName={{ h }} NodeAddr={{ hostvars[h].cluster_ip }} Sockets={{ hostvars[h].slurm_sockets }} CoresPerSocket={{ hostvars[h].slurm_cores_per_socket }} ThreadsPerCore={{ 2 if tuning_smt | default('on') == 'on' else 1 }} RealMemory={{ hostvars[h].slurm_real_memory_mb }} State=UNKNOWN
+{% endfor %}
+PartitionName={{ slurm_partition }} Nodes=ALL Default=YES MaxTime=INFINITE State=UP
+{{ slurm_extra_conf }}

@@ -1,0 +1,12 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Prometheus node exporter
+After=network-online.target
+
+[Service]
+User=node_exporter
+ExecStart=/usr/local/bin/node_exporter --web.listen-address=:{{ node_exporter_port }} --collector.textfile.directory={{ node_exporter_textfile_dir }} {{ node_exporter_extra_args | join(' ') }}
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

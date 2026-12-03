@@ -1,0 +1,6 @@
+---
+nfs_exports: []                         # [{path: /home, clients: <subnet>, options: "..."}]
+nfs_mounts: []                          # [{path: /home, src: "head:/home", opts: "..."}]
+nfs_export_options: rw,async,no_root_squash,no_subtree_check
+nfs_mount_options: vers=4.2,hard,noatime,nconnect=8,rsize=1048576,wsize=1048576
+nfs_server_threads: 32

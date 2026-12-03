@@ -1,0 +1,27 @@
+---
+name: openblas
+kind: library
+provides: [blas, lapack]
+requires: {compiler: true, mpi: false}
+tuned: false              # OpenBLAS selects its own -march per TARGET; the profile is not applied
+versions:
+  "0.3.28":
+    url: https://github.com/OpenMathLib/OpenBLAS/releases/download/v0.3.28/OpenBLAS-0.3.28.tar.gz
+    sha256: f1003466ad074e9b0c8d421a204121100b0751c96fc6fcf3d1456bd12f8a00a1
+options:
+  threading: {default: openmp, values: [openmp, pthreads]}
+  # Kernel set. "auto" detects the build host (all nodes have the same CPU). Zen 5 support in
+  # 0.3.28 is something to MEASURE: compare auto vs SKYLAKEX vs ZEN vs HASWELL per benchmark.
+  target: {default: auto, values: [auto, ZEN, HASWELL, SKYLAKEX, COOPERLAKE]}
+  fortran: {default: "yes", values: ["yes", "no"]}    # "no" uses the C LAPACK (for hosts without gfortran)
+env:
+  setenv:
+    HPC_BLAS_NAME: openblas
+    HPC_BLAS_CFLAGS: "-I{prefix}/include"
+    HPC_BLAS_LIBS: "-L{prefix}/lib -Wl,-rpath,{prefix}/lib -lopenblas"
+    HPC_LAPACK_LIBS: "-L{prefix}/lib -Wl,-rpath,{prefix}/lib -lopenblas"
+  prepend_path:
+    LD_LIBRARY_PATH: "{prefix}/lib"
+    LIBRARY_PATH: "{prefix}/lib"
+    CPATH: "{prefix}/include"
+    PKG_CONFIG_PATH: "{prefix}/lib/pkgconfig"

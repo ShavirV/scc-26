@@ -1,0 +1,59 @@
+---
+- name: Ensure profile directory exists first
+  ansible.builtin.file:
+    path: "/etc/tuned/{{ tuning_tuned_profile }}"
+    state: directory
+    mode: "0755"
+
+- name: Custom tuned profile
+  ansible.builtin.template:
+    src: tuned.conf.j2
+    dest: "/etc/tuned/{{ tuning_tuned_profile }}/tuned.conf"
+    mode: "0644"
+  notify: Apply tuned profile
+
+- name: Enable tuned
+  ansible.builtin.systemd_service:
+    name: tuned
+    state: started
+    enabled: true
+
+- name: Extra sysctls
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    sysctl_file: /etc/sysctl.d/90-hpc.conf
+    reload: true
+  loop: "{{ tuning_sysctl | dict2items }}"
+  loop_control: {label: "{{ item.key }}"}
+  failed_when: false                    # e.g. htcp module may be absent; do not abort the run
+
+- name: Resource limits
+  community.general.pam_limits:
+    domain: "*"
+    limit_type: "-"
+    limit_item: "{{ item.item }}"
+    value: "{{ item.value }}"
+    dest: /etc/security/limits.d/90-hpc.conf
+  loop: "{{ tuning_limits }}"
+  loop_control: {label: "{{ item.item }}"}
+
+- name: SMT control at boot
+  ansible.builtin.template:
+    src: hpc-smt.service.j2
+    dest: /etc/systemd/system/hpc-smt.service
+    mode: "0644"
+  notify: Enable SMT unit
+
+- name: Kernel command-line arguments
+  ansible.builtin.shell: |
+    set -o pipefail
+    current=$(grubby --info=DEFAULT | grep '^args=')
+    for a in {{ tuning_kernel_args | join(' ') }}; do
+      case "$current" in *"$a"*) ;; *) grubby --update-kernel=ALL --args="$a"; echo CHANGED;; esac
+    done
+  args: {executable: /bin/bash}
+  register: tuning_grub
+  changed_when: "'CHANGED' in tuning_grub.stdout"
+  when: tuning_kernel_args | length > 0
+  notify: Reboot required

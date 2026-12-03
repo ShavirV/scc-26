@@ -1,0 +1,28 @@
+---
+hpc_software_owner: "{{ cluster_users[0].name }}"        # user that builds into /opt/hpc
+hpc_software_repo_dir: "{{ hpc_root }}/repo"
+hpc_software_trust_first_use: false                      # true = accept sources whose sha256 is not pinned yet
+hpc_software_build_timeout: 14400
+hpc_software_packages:
+  - gcc-toolset-14-gcc
+  - gcc-toolset-14-gcc-c++
+  - gcc-toolset-14-gcc-gfortran
+  - gcc-toolset-14-binutils
+  - cmake
+  - ninja-build
+  - make
+  - autoconf
+  - automake
+  - libtool
+  - m4
+  - patch
+  - flex
+  - bison
+  - pkgconf-pkg-config
+  - hwloc-devel
+  - numactl-devel
+  - zlib-devel
+  - openssl-devel
+  - libevent-devel
+  - python3-devel
+  - rpm-build

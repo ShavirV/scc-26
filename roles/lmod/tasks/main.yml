@@ -1,0 +1,19 @@
+---
+- name: Install Lmod from EPEL
+  ansible.builtin.dnf:
+    name: [Lmod, lua-posix, lua-filesystem, tcl]
+    state: present
+
+- name: Expose /opt/hpc modules and the hpc CLI to every login shell
+  ansible.builtin.template:
+    src: z01_hpc_modules.sh.j2
+    dest: /etc/profile.d/z01_hpc_modules.sh
+    mode: "0644"
+
+- name: Batch jobs get modules too (BASH_ENV)
+  ansible.builtin.copy:
+    dest: /etc/profile.d/z02_hpc_bashenv.sh
+    content: |
+      # Non-interactive shells (Slurm batch scripts) source this via BASH_ENV
+      export BASH_ENV=/etc/profile.d/z01_hpc_modules.sh
+    mode: "0644"

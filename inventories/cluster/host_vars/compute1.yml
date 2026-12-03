@@ -1,0 +1,7 @@
+---
+cluster_ip: 10.10.0.2
+# Source: SCC_UPtime_v8 design sheet (1 socket x EPYC 9135, 16 cores). The CSIR BOM lists different
+# DIMMs (32GB, 2 or 4 per node): confirm with `free -m` after install and edit.
+slurm_sockets: 1
+slurm_cores_per_socket: 16
+slurm_real_memory_mb: null              # REQUIRED: set from `slurmd -C` on the installed node

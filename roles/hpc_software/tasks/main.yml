@@ -1,0 +1,64 @@
+---
+- name: Build prerequisites
+  ansible.builtin.dnf:
+    name: "{{ hpc_software_packages }}"
+    state: present
+
+- name: Shared software tree (head; exported over NFS)
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ hpc_software_owner }}"
+    group: "{{ cluster_admin_group }}"
+    mode: "0775"
+  loop:
+    - "{{ hpc_root }}"
+    - "{{ hpc_root }}/sw"
+    - "{{ hpc_root }}/modulefiles"
+    - "{{ hpc_root }}/cache"
+    - "{{ hpc_root }}/cache/sources"
+    - "{{ hpc_root }}/cache/vendor"
+    - "{{ hpc_software_repo_dir }}"
+  when: inventory_hostname in groups['head']
+
+- name: Sync framework, recipes and benchmarks to the shared tree
+  ansible.posix.synchronize:
+    src: "{{ playbook_dir }}/../{{ item }}"
+    dest: "{{ hpc_software_repo_dir }}/"
+    archive: true
+    delete: true
+    rsync_opts: ["--exclude=__pycache__"]
+  loop: [bin, framework, software, benchmarks]
+  when: inventory_hostname in groups['head']
+
+- name: Link the hpc command on every node
+  ansible.builtin.file:
+    src: "{{ hpc_software_repo_dir }}/bin/hpc"
+    dest: /usr/local/bin/hpc
+    state: link
+    force: true
+
+- name: Download sources into the shared cache (offline-capable afterwards)
+  ansible.builtin.command: >-
+    hpc sw fetch {% for s in software_stacks %}--stack {{ s }} {% endfor %}
+    {{ '--trust-first-use' if hpc_software_trust_first_use | bool else '' }}
+  become: true
+  become_user: "{{ hpc_software_owner }}"
+  environment: {HPC_ROOT: "{{ hpc_root }}"}
+  when: inventory_hostname in groups['head']
+  changed_when: false
+  tags: [fetch, never]
+
+- name: Build and install software stacks
+  ansible.builtin.command: >-
+    hpc sw build {% for s in software_stacks %}--stack {{ s }} {% endfor %}
+    {{ '--trust-first-use' if hpc_software_trust_first_use | bool else '' }}
+  become: true
+  become_user: "{{ hpc_software_owner }}"
+  environment: {HPC_ROOT: "{{ hpc_root }}"}
+  async: "{{ hpc_software_build_timeout }}"
+  poll: 30
+  register: hpc_software_build
+  changed_when: "'[build]' in hpc_software_build.stdout"
+  when: inventory_hostname in groups['head']
+  tags: [build, never]

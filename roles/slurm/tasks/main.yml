@@ -1,0 +1,125 @@
+---
+- name: Require node memory to be set (never guess hardware)
+  ansible.builtin.assert:
+    that: hostvars[item].slurm_real_memory_mb is number
+    fail_msg: "Set slurm_real_memory_mb in host_vars/{{ item }}.yml (run `slurmd -C` or `free -m` on the node)."
+    quiet: true
+  loop: "{{ groups['hpc_nodes'] }}"
+  run_once: true
+
+- name: Slurm user
+  ansible.builtin.user:
+    name: slurm
+    uid: "{{ slurm_uid }}"
+    system: true
+    shell: /sbin/nologin
+    create_home: false
+
+- name: Build Slurm RPMs once (head node)
+  when: inventory_hostname in groups['head']
+  block:
+    - name: Build dependencies
+      ansible.builtin.dnf:
+        name: "{{ slurm_build_deps }}"
+        state: present
+
+    - name: RPM output directory
+      ansible.builtin.file:
+        path: "{{ slurm_rpm_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Check whether RPMs exist
+      ansible.builtin.find:
+        paths: "{{ slurm_rpm_dir }}"
+        patterns: "slurm-{{ slurm_version }}-*.rpm"
+      register: slurm_rpms_found
+
+    - name: Download and build
+      when: slurm_rpms_found.matched == 0
+      block:
+        - name: Work directory
+          ansible.builtin.file:
+            path: "{{ slurm_build_dir }}"
+            state: directory
+            mode: "0755"
+
+        - name: Download Slurm source
+          ansible.builtin.get_url:
+            url: "https://download.schedmd.com/slurm/slurm-{{ slurm_version }}.tar.bz2"
+            dest: "{{ slurm_build_dir }}/slurm-{{ slurm_version }}.tar.bz2"
+            checksum: "{{ ('sha256:' ~ slurm_sha256) if slurm_sha256 | length > 0 else omit }}"
+            mode: "0644"
+
+        - name: Run rpmbuild
+          ansible.builtin.command: >-
+            rpmbuild --define "_annobin_gcc_plugin %{nil}" --define "_with_pmix --with-pmix=/usr"
+            --define "_rpmdir {{ slurm_rpm_dir }}" -ta slurm-{{ slurm_version }}.tar.bz2
+          args:
+            chdir: "{{ slurm_build_dir }}"
+          changed_when: true
+
+        - name: Flatten RPM tree (rpmbuild writes into an arch subdirectory)
+          ansible.builtin.shell: mv {{ slurm_rpm_dir }}/*/slurm-*.rpm {{ slurm_rpm_dir }}/
+          changed_when: true
+
+- name: Find built RPMs (all nodes see them over NFS)
+  ansible.builtin.find:
+    paths: "{{ slurm_rpm_dir }}"
+    patterns: "slurm-{{ slurm_version }}-*.rpm,slurm-slurmd-{{ slurm_version }}-*.rpm"
+  register: slurm_node_rpms
+
+- name: Find controller RPMs
+  ansible.builtin.find:
+    paths: "{{ slurm_rpm_dir }}"
+    patterns: "slurm-slurmctld-{{ slurm_version }}-*.rpm,slurm-devel-{{ slurm_version }}-*.rpm,slurm-perlapi-{{ slurm_version }}-*.rpm"
+  register: slurm_ctld_rpms
+  when: inventory_hostname in groups['head']
+
+- name: Install Slurm packages
+  ansible.builtin.dnf:
+    name: "{{ (slurm_node_rpms.files + (slurm_ctld_rpms.files | default([]))) | map(attribute='path') | list }}"
+    state: present
+    disable_gpg_check: true
+
+- name: Spool and log directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.owner }}"
+    mode: "0755"
+  loop:
+    - {path: /var/spool/slurm, owner: slurm}
+    - {path: /var/spool/slurm/ctld, owner: slurm}
+    - {path: /var/spool/slurm/d, owner: root}
+    - {path: /var/log/slurm, owner: slurm}
+    - {path: /etc/slurm, owner: root}
+  loop_control: {label: "{{ item.path }}"}
+
+- name: Install slurm.conf (identical on every node)
+  ansible.builtin.template:
+    src: slurm.conf.j2
+    dest: /etc/slurm/slurm.conf
+    mode: "0644"
+  notify: Restart slurm
+
+- name: Install cgroup.conf
+  ansible.builtin.template:
+    src: cgroup.conf.j2
+    dest: /etc/slurm/cgroup.conf
+    mode: "0644"
+  notify: Restart slurm
+
+- name: Run slurmctld (head)
+  ansible.builtin.systemd_service:
+    name: slurmctld
+    state: started
+    enabled: true
+  when: inventory_hostname in groups['head']
+
+- name: Run slurmd (all nodes)
+  ansible.builtin.systemd_service:
+    name: slurmd
+    state: started
+    enabled: true

@@ -1,0 +1,19 @@
+---
+name: fftw
+kind: library
+provides: [fft]
+requires: {compiler: true, mpi: optional}    # MPI transforms are built when the stack has an MPI
+versions:
+  "3.3.10":
+    url: https://www.fftw.org/fftw-3.3.10.tar.gz
+    sha256: ""          # not verified yet (see openmpi recipe)
+env:
+  setenv:
+    HPC_FFT_NAME: fftw
+    HPC_FFT_CFLAGS: "-I{prefix}/include"
+    HPC_FFT_LIBS: "-L{prefix}/lib -Wl,-rpath,{prefix}/lib -lfftw3_omp -lfftw3 -lfftw3f_omp -lfftw3f"
+  prepend_path:
+    LD_LIBRARY_PATH: "{prefix}/lib"
+    LIBRARY_PATH: "{prefix}/lib"
+    CPATH: "{prefix}/include"
+    PKG_CONFIG_PATH: "{prefix}/lib/pkgconfig"

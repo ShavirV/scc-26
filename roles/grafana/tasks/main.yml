@@ -1,0 +1,60 @@
+---
+- name: Grafana repository
+  ansible.builtin.yum_repository:
+    name: grafana
+    description: Grafana OSS
+    baseurl: https://rpm.grafana.com
+    gpgcheck: true
+    gpgkey: https://rpm.grafana.com/gpg.key
+    repo_gpgcheck: false
+
+- name: Install Grafana
+  ansible.builtin.dnf:
+    name: "grafana-{{ grafana_version }}"
+    state: present
+
+- name: Configure grafana.ini
+  ansible.builtin.template:
+    src: grafana.ini.j2
+    dest: /etc/grafana/grafana.ini
+    owner: root
+    group: grafana
+    mode: "0640"
+  notify: Restart grafana
+
+- name: Provisioning (datasource + dashboards folder)
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "/etc/grafana/provisioning/{{ item.dest }}"
+    owner: root
+    group: grafana
+    mode: "0640"
+  loop:
+    - {src: datasource.yml.j2, dest: datasources/prometheus.yml}
+    - {src: dashboards.yml.j2, dest: dashboards/hpc.yml}
+  loop_control: {label: "{{ item.dest }}"}
+  notify: Restart grafana
+
+- name: Dashboard directory
+  ansible.builtin.file:
+    path: /var/lib/grafana/dashboards
+    state: directory
+    owner: grafana
+    group: grafana
+    mode: "0755"
+
+- name: Cluster dashboards (drop more JSON files into roles/grafana/files/)
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "/var/lib/grafana/dashboards/{{ item | basename }}"
+    owner: grafana
+    group: grafana
+    mode: "0644"
+  with_fileglob: ["files/*.json"]
+  notify: Restart grafana
+
+- name: Enable Grafana
+  ansible.builtin.systemd_service:
+    name: grafana-server
+    state: started
+    enabled: true

@@ -1,0 +1,25 @@
+---
+name: openmpi
+kind: mpi
+provides: [mpi]
+requires: {compiler: true}
+versions:
+  "5.0.6":
+    url: https://download.open-mpi.org/release/open-mpi/v5.0/openmpi-5.0.6.tar.bz2
+    sha256: ""          # not verified yet: `hpc sw fetch --trust-first-use` prints it, then pin here
+options:
+  slurm: {default: "yes", values: ["yes", "no"]}      # build with Slurm support
+env:
+  setenv:
+    MPI_HOME: "{prefix}"
+    MPICC: mpicc
+    MPICXX: mpicxx
+    MPIFC: mpifort
+    MPIRUN: mpirun
+    HPC_MPI_NAME: openmpi
+  prepend_path:
+    PATH: "{prefix}/bin"
+    LD_LIBRARY_PATH: "{prefix}/lib"
+    LIBRARY_PATH: "{prefix}/lib"
+    CPATH: "{prefix}/include"
+    MANPATH: "{prefix}/share/man"

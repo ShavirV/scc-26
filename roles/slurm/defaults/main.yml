@@ -1,0 +1,31 @@
+---
+slurm_uid: 981
+slurm_mpi_default: none                 # none | pmix (OpenMPI under srun needs a PMIx-enabled build of both)
+slurm_constrain_ram: false              # cgroup memory limits can kill benchmark jobs: off by default
+slurm_extra_conf: ""                    # appended verbatim to slurm.conf
+slurm_rpm_dir: "{{ hpc_root }}/rpms"    # built once on the head, installed everywhere from here
+slurm_build_dir: /var/tmp/slurm-build
+slurm_build_deps:
+  - gcc
+  - make
+  - rpm-build
+  - openssl-devel
+  - pam-devel
+  - numactl-devel
+  - hwloc-devel
+  - readline-devel
+  - ncurses-devel
+  - libibmad
+  - libibumad
+  - perl-ExtUtils-MakeMaker
+  - mariadb-devel
+  - lua-devel
+  - dbus-devel
+  - pmix
+  - pmix-devel
+  - libjwt-devel
+  - http-parser-devel
+  - json-c-devel
+  - libyaml-devel
+  - man2html
+  - munge-devel

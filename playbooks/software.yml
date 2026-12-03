@@ -1,0 +1,7 @@
+---
+# Build tools, shared prefixes, the `hpc` CLI, and (with --tags build) the software stacks.
+- name: Software build infrastructure
+  hosts: hpc_nodes
+  become: true
+  roles:
+    - {role: hpc_software, tags: [software]}

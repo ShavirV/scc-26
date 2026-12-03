@@ -1,0 +1,62 @@
+---
+- name: Service user
+  ansible.builtin.user:
+    name: prometheus
+    system: true
+    shell: /sbin/nologin
+    create_home: false
+
+- name: Directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: prometheus
+    mode: "0755"
+  loop: [/etc/prometheus, /etc/prometheus/targets.d, "{{ prometheus_data_dir }}"]
+
+- name: Download Prometheus
+  ansible.builtin.get_url:
+    url: "{{ prometheus_url }}"
+    dest: "/var/tmp/prometheus-{{ prometheus_version }}.tar.gz"
+    checksum: "sha256:{{ prometheus_sha256 }}"
+    mode: "0644"
+  register: prometheus_dl
+
+- name: Unpack
+  ansible.builtin.unarchive:
+    src: "/var/tmp/prometheus-{{ prometheus_version }}.tar.gz"
+    dest: /var/tmp
+    remote_src: true
+  when: prometheus_dl.changed  # noqa: no-handler
+
+- name: Install binaries
+  ansible.builtin.copy:
+    src: "/var/tmp/prometheus-{{ prometheus_version }}.linux-amd64/{{ item }}"
+    dest: "/usr/local/bin/{{ item }}"
+    remote_src: true
+    mode: "0755"
+  loop: [prometheus, promtool]
+  notify: Restart prometheus
+  when: prometheus_dl.changed  # noqa: no-handler
+
+- name: Install prometheus.yml
+  ansible.builtin.template:
+    src: prometheus.yml.j2
+    dest: /etc/prometheus/prometheus.yml
+    mode: "0644"
+    validate: /usr/local/bin/promtool check config %s
+  notify: Restart prometheus
+
+- name: Install systemd unit
+  ansible.builtin.template:
+    src: prometheus.service.j2
+    dest: /etc/systemd/system/prometheus.service
+    mode: "0644"
+  notify: Restart prometheus
+
+- name: Enable Prometheus
+  ansible.builtin.systemd_service:
+    name: prometheus
+    daemon_reload: true
+    state: started
+    enabled: true

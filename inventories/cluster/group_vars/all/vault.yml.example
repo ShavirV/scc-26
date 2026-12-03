@@ -1,0 +1,4 @@
+---
+# Copy to vault.yml (git-ignored) and encrypt: ansible-vault encrypt vault.yml
+# Nothing in this repository requires secrets today; this is where they go if that changes.
+grafana_admin_password: change-me

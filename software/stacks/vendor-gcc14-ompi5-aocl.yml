@@ -1,0 +1,8 @@
+---
+name: vendor-gcc14-ompi5-aocl
+class: vendor
+description: "GCC 14 + OpenMPI 5 + AOCL: isolates the library effect vs os-gcc14-ompi5-openblas"
+compiler: gcc@14
+profile: znver5
+mpi: openmpi@5.0.6
+libs: [aocl@5.0.0]

@@ -1,0 +1,57 @@
+---
+- name: Pin dnf $releasever (stay on the installed Rocky minor release)
+  ansible.builtin.copy:
+    dest: /etc/dnf/vars/releasever
+    content: "{{ base_dnf_releasever }}\n"
+    mode: "0644"
+  when: base_dnf_releasever | length > 0
+
+- name: Enable CRB repository
+  community.general.dnf_config_manager:
+    name: crb
+    state: enabled
+
+- name: Install EPEL
+  ansible.builtin.dnf:
+    name: epel-release
+    state: present
+
+- name: Install base packages
+  ansible.builtin.dnf:
+    name: "{{ base_packages }}"
+    state: present
+
+- name: Install development tools group
+  ansible.builtin.dnf:
+    name: "@Development Tools"
+    state: present
+
+- name: Set hostname
+  ansible.builtin.hostname:
+    name: "{{ inventory_hostname }}"
+
+- name: Set timezone
+  community.general.timezone:
+    name: "{{ cluster_timezone }}"
+
+- name: Set SELinux state
+  ansible.posix.selinux:
+    state: "{{ base_selinux_state }}"
+    policy: targeted
+  register: base_selinux
+  when: base_selinux_state != 'enforcing'
+
+- name: Permissive now (disabled takes effect after reboot)
+  ansible.builtin.command: setenforce 0
+  register: base_setenforce
+  changed_when: false
+  failed_when: false
+  when: base_selinux_state != 'enforcing'
+
+- name: Stop and disable firewalld
+  ansible.builtin.systemd_service:
+    name: firewalld
+    state: stopped
+    enabled: false
+  failed_when: false
+  when: base_disable_firewalld | bool

@@ -1,0 +1,52 @@
+---
+- name: Admin group
+  ansible.builtin.group:
+    name: "{{ cluster_admin_group }}"
+    gid: 1999
+    state: present
+
+- name: Passwordless sudo for admins
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/90-hpcadmin
+    content: "%{{ cluster_admin_group }} ALL=(ALL) NOPASSWD: ALL\n"
+    mode: "0440"
+    validate: visudo -cf %s
+  when: users_sudo_nopasswd | bool
+
+- name: Create users (same UID everywhere; home lives on the head and is NFS-shared)
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    uid: "{{ item.uid }}"
+    groups: "{{ [cluster_admin_group] if item.admin | default(false) else [] }}"
+    append: true
+    shell: /bin/bash
+    create_home: "{{ inventory_hostname in groups['head'] }}"
+    generate_ssh_key: "{{ inventory_hostname in groups['head'] }}"
+    ssh_key_type: ed25519
+    state: present
+  loop: "{{ cluster_users }}"
+  loop_control: {label: "{{ item.name }}"}
+
+- name: Read generated public keys (head)
+  ansible.builtin.slurp:
+    src: "/home/{{ item.name }}/.ssh/id_ed25519.pub"
+  register: users_pubkeys
+  loop: "{{ cluster_users }}"
+  loop_control: {label: "{{ item.name }}"}
+  when: inventory_hostname in groups['head']
+
+- name: Allow each user to ssh between nodes with their own key
+  ansible.posix.authorized_key:
+    user: "{{ item.item.name }}"
+    key: "{{ item.content | b64decode }}"
+  loop: "{{ users_pubkeys.results }}"
+  loop_control: {label: "{{ item.item.name }}"}
+  when: inventory_hostname in groups['head']
+
+- name: Install users' own public keys
+  ansible.posix.authorized_key:
+    user: "{{ item.0.name }}"
+    key: "{{ item.1 }}"
+  loop: "{{ cluster_users | subelements('ssh_keys', skip_missing=true) }}"
+  loop_control: {label: "{{ item.0.name }}"}
+  when: inventory_hostname in groups['head']

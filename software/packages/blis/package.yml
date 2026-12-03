@@ -1,0 +1,23 @@
+---
+name: blis
+kind: library
+provides: [blas]           # BLIS has no LAPACK: pair with another LAPACK in the stack if a benchmark needs it
+requires: {compiler: true, mpi: false}
+tuned: false
+versions:
+  "1.1":
+    url: https://github.com/flame/blis/archive/refs/tags/1.1.tar.gz
+    filename: blis-1.1.tar.gz
+    sha256: ""          # not verified yet (see openmpi recipe)
+options:
+  threading: {default: openmp, values: [openmp, pthreads, none]}
+  config: {default: auto, values: [auto, zen5, zen4, zen3, x86_64]}   # try zen5 if this BLIS version has it
+env:
+  setenv:
+    HPC_BLAS_NAME: blis
+    HPC_BLAS_CFLAGS: "-I{prefix}/include/blis"
+    HPC_BLAS_LIBS: "-L{prefix}/lib -Wl,-rpath,{prefix}/lib -lblis"
+  prepend_path:
+    LD_LIBRARY_PATH: "{prefix}/lib"
+    LIBRARY_PATH: "{prefix}/lib"
+    CPATH: "{prefix}/include/blis"

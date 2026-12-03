@@ -1,0 +1,3 @@
+---
+base_selinux_state: disabled            # performance/frictionless: no SELinux
+base_disable_firewalld: true            # no firewall by design (isolated competition network)

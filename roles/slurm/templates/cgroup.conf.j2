@@ -1,0 +1,4 @@
+# {{ ansible_managed }}
+ConstrainCores=yes
+ConstrainRAMSpace={{ 'yes' if slurm_constrain_ram | bool else 'no' }}
+ConstrainDevices=no

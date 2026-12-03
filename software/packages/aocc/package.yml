@@ -1,0 +1,17 @@
+---
+# AMD Optimizing C/C++/Fortran Compiler (clang/flang based). UNVERIFIED recipe: written from
+# AMD's documented layout, never run. Validate on first use and remove this note.
+# The archive needs an AMD licence click-through, so it cannot be fetched automatically:
+# place it at $HPC_ROOT/cache/vendor/<vendor_file>.
+name: aocc
+kind: compiler
+family: llvm
+provides: [c, cxx, fortran, openmp]
+versions:
+  "5.0.0":
+    vendor_file: aocc-compiler-5.0.0.tar
+env:
+  setenv: {CC: clang, CXX: clang++, FC: flang, F77: flang, F90: flang}
+  prepend_path:
+    PATH: "{prefix}/bin"
+    LD_LIBRARY_PATH: "{prefix}/lib"

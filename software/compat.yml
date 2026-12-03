@@ -1,0 +1,10 @@
+---
+# Deny-list for stack combinations that are known-bad on THIS hardware.
+# Everything not listed is allowed; the stack validator already enforces structural rules
+# (one compiler per stack, libraries built with the stack's compiler/MPI, supported compilers).
+# Add an entry only with evidence (a failed build or a result), and say why.
+#
+# deny:
+#   - match: {pkg: openblas, compiler: aocc}     # keys: pkg (glob), compiler, mpi, class
+#     reason: "OpenBLAS 0.3.28 fails to build with AOCC 5.0 flang (see issue #12)"
+deny: []

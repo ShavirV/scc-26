@@ -1,0 +1,25 @@
+---
+# Copy with `hpc bench new <name>` (do not edit this template in place).
+# Full field reference: docs/benchmark-interface.md
+name: _template
+description: One sentence on what this benchmark measures.
+needs: [c]                 # capabilities required from the stack: c cxx fortran openmp mpi blas lapack fft hdf5 netcdf
+class: any                 # any | open | vendor (competition rule: HPL/HPCG need one run of each)
+stacks: {allow: [], deny: []}
+# source: {url: https://example.org/app-1.0.tar.gz, sha256: "<64 hex>"}   # exposed as $HPC_SRC_DIR
+build:
+  script: build.sh
+run:
+  script: run.sh
+  presets:
+    default:
+      nodes: 1
+      ntasks_per_node: 1
+      cpus_per_task: 16
+      time: "00:10:00"
+      args: {}              # exposed to scripts as HPC_ARG_<NAME>
+      env: {}               # exported before run.sh
+validate:
+  script: validate.sh
+metrics:
+  - {name: score, file: stdout.txt, regex: '^SCORE=([0-9.]+)', unit: units, better: higher, primary: true}

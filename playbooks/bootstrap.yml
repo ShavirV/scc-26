@@ -1,0 +1,11 @@
+---
+# One-off: install the controller's SSH key on fresh nodes using the install-time password.
+#   ansible-playbook playbooks/bootstrap.yml --ask-pass -e bootstrap_pubkey_file=~/.ssh/id_ed25519.pub
+- name: Bootstrap SSH access
+  hosts: hpc_nodes
+  gather_facts: false
+  tasks:
+    - name: Install controller public key
+      ansible.posix.authorized_key:
+        user: "{{ ansible_user }}"
+        key: "{{ lookup('file', bootstrap_pubkey_file) }}"

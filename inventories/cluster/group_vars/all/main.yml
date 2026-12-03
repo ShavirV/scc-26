@@ -1,0 +1,63 @@
+---
+# ---- Cluster-wide settings. Per-node differences belong in host_vars/<host>.yml ----
+cluster_name: scc
+cluster_domain: scc.local
+cluster_timezone: Africa/Johannesburg
+cluster_subnet: 10.10.0.0/24            # EXAMPLE: the 10G node-to-node network
+head_node: "{{ groups['head'][0] }}"
+
+# Shared software/state root, exported from the head node.
+hpc_root: /opt/hpc
+
+# ---- Packages / OS ----
+# Stay on 9.5 even after `dnf update`: Rocky moves old minors to the vault. VERIFY the repo
+# URLs resolve for 9.5 before enabling (leave "" to follow the latest 9.x).
+base_dnf_releasever: ""
+base_packages:
+  - vim-enhanced
+  - tmux
+  - htop
+  - btop
+  - git
+  - wget
+  - curl
+  - rsync
+  - tar
+  - bzip2
+  - unzip
+  - bc
+  - jq
+  - lsof
+  - numactl
+  - hwloc
+  - pciutils
+  - lshw
+  - dmidecode
+  - ethtool
+  - iperf3
+  - net-tools
+  - perf
+  - python3
+  - python3-pyyaml
+  - nfs-utils
+  - tuned
+  - chrony
+
+# ---- Users ----
+cluster_admin_group: hpcadmin           # passwordless sudo (IO500 needs `sudo -n` for drop_caches)
+cluster_users:
+  - name: teamlead
+    uid: 2001
+    admin: true
+    ssh_keys: []                        # public keys only; never commit private keys
+# - {name: alice, uid: 2002, admin: false, ssh_keys: ["ssh-ed25519 AAAA... alice"]}
+
+# ---- Slurm ----
+slurm_version: 25.11.6
+slurm_sha256: ""                        # not verified yet: set after checking against schedmd.com
+slurm_cluster_name: "{{ cluster_name }}"
+slurm_partition: compute
+
+# ---- Software stacks to build on `--tags build` (see software/stacks/) ----
+software_stacks:
+  - os-gcc14-openblas

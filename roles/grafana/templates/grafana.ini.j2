@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+[server]
+http_port = {{ grafana_port }}
+[security]
+admin_password = {{ grafana_admin_password }}
+[auth.anonymous]
+enabled = {{ grafana_anonymous_admin | lower }}
+org_role = Admin
+[analytics]
+reporting_enabled = false
+check_for_updates = false

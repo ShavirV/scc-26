@@ -1,0 +1,59 @@
+---
+- name: Configure NetworkManager connections
+  community.general.nmcli:
+    conn_name: "{{ item.name }}"
+    ifname: "{{ item.ifname }}"
+    type: "{{ item.type }}"
+    state: present
+    autoconnect: true
+    ip4: "{{ item.ip4 | default(omit) }}"
+    gw4: "{{ item.gw4 | default(omit) }}"
+    dns4: "{{ item.dns4 | default(omit) }}"
+    method4: "{{ item.method4 | default(omit) }}"
+    master: "{{ item.master | default(omit) }}"
+    slave_type: "{{ 'bridge' if item.type == 'bridge-slave' else omit }}"
+    stp: "{{ item.stp | default(omit) }}"
+    mtu: "{{ item.mtu | default(omit) }}"
+  loop: "{{ network_connections }}"
+  loop_control: {label: "{{ item.name }}"}
+  notify: Activate connections
+
+- name: Cluster hosts in /etc/hosts
+  ansible.builtin.blockinfile:
+    path: /etc/hosts
+    marker: "# {mark} ANSIBLE CLUSTER HOSTS"
+    block: |
+      {% for h in groups['hpc_nodes'] %}
+      {{ hostvars[h].cluster_ip }} {{ h }}.{{ cluster_domain }} {{ h }}
+      {% endfor %}
+  when: network_manage_hosts | bool
+
+- name: Enable IPv4 forwarding on the head node
+  ansible.posix.sysctl:
+    name: net.ipv4.ip_forward
+    value: "1"
+    sysctl_file: /etc/sysctl.d/90-hpc-forward.conf
+    reload: true
+  when: network_nat_enabled | bool
+
+- name: NAT rules (masquerade only, no filtering)
+  ansible.builtin.template:
+    src: hpc-nat.nft.j2
+    dest: /etc/nftables/hpc-nat.nft
+    mode: "0644"
+  when: network_nat_enabled | bool
+  notify: Reload nftables
+
+- name: Include NAT rules in nftables.conf
+  ansible.builtin.lineinfile:
+    path: /etc/sysconfig/nftables.conf
+    line: 'include "/etc/nftables/hpc-nat.nft"'
+  when: network_nat_enabled | bool
+  notify: Reload nftables
+
+- name: Enable nftables (NAT only)
+  ansible.builtin.systemd_service:
+    name: nftables
+    state: started
+    enabled: true
+  when: network_nat_enabled | bool

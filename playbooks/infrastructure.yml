@@ -1,0 +1,13 @@
+---
+# OS, network, users, shared filesystems, kernel/CPU tuning.
+- name: Cluster infrastructure
+  hosts: hpc_nodes
+  become: true
+  roles:
+    - {role: base, tags: [base, infra]}
+    - {role: network, tags: [network, infra]}
+    - {role: chrony, tags: [chrony, infra]}
+    - {role: users, tags: [users, infra]}
+    - {role: ssh, tags: [ssh, infra]}
+    - {role: nfs, tags: [nfs, infra]}
+    - {role: tuning, tags: [tuning, infra]}

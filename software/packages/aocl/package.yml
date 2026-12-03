@@ -1,0 +1,28 @@
+---
+# AMD Optimizing CPU Libraries (BLIS, libFLAME, FFTW, ...). UNVERIFIED recipe: the installer
+# arguments and library names below follow AMD's documentation but have never been run here.
+# Archive needs a licence click-through: place aocl-linux-<gcc|aocc>-5.0.0.tar.gz at
+# $HPC_ROOT/cache/vendor/. One archive per compiler family.
+name: aocl
+kind: library
+provides: [blas, lapack, fft]
+compilers: [gcc, aocc]
+requires: {compiler: true, mpi: false}
+tuned: false              # prebuilt: the optimisation profile does not change the install
+versions:
+  "5.0.0":
+    vendor_file: "aocl-linux-{compiler}-5.0.0.tar.gz"
+env:
+  setenv:
+    AOCL_ROOT: "{prefix}"
+    HPC_BLAS_NAME: aocl-blis
+    HPC_BLAS_CFLAGS: "-I{prefix}/include"
+    HPC_BLAS_LIBS: "-L{prefix}/lib -Wl,-rpath,{prefix}/lib -lflame -lblis-mt"
+    HPC_LAPACK_LIBS: "-L{prefix}/lib -Wl,-rpath,{prefix}/lib -lflame -lblis-mt"
+    HPC_FFT_NAME: aocl-fftw
+    HPC_FFT_CFLAGS: "-I{prefix}/include"
+    HPC_FFT_LIBS: "-L{prefix}/lib -Wl,-rpath,{prefix}/lib -lfftw3 -lfftw3_omp"
+  prepend_path:
+    LD_LIBRARY_PATH: "{prefix}/lib"
+    LIBRARY_PATH: "{prefix}/lib"
+    CPATH: "{prefix}/include"

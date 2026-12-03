@@ -1,0 +1,8 @@
+---
+name: os-gcc14-mpich-openblas
+class: open
+description: "Open source: GCC 14 + MPICH 4.2 + OpenBLAS + FFTW"
+compiler: gcc@14
+profile: znver5
+mpi: mpich@4.2.3
+libs: [openblas@0.3.28, fftw@3.3.10]

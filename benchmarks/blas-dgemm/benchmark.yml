@@ -1,0 +1,53 @@
+---
+# Reference benchmark: shows every field of the interface. Copy via `hpc bench new <name>`.
+name: blas-dgemm
+description: Single-node DGEMM through the stack's CBLAS; compares BLAS implementations.
+
+# Capabilities the stack must provide (c cxx fortran openmp mpi blas lapack fft hdf5 netcdf).
+# The framework offers every stack that provides all of them.
+needs: [c, blas]
+
+# any | open | vendor. Competition HPL/HPCG must be run once with an "open" and once
+# with a "vendor" stack; set this to restrict, or leave "any" and compare across both.
+class: any
+
+# Optional extra filtering by stack name (globs). Empty = no restriction.
+stacks:
+  allow: []
+  deny: []
+
+# Optional: source tarball/file fetched into the shared cache (sha256-pinned) and exposed
+# to build.sh as $HPC_SRC_DIR. Not needed here: the source lives in this directory.
+# source: {url: https://example.org/app-1.0.tar.gz, sha256: "<64 hex>"}
+
+build:
+  script: build.sh        # must install into $HPC_INSTALL_DIR
+run:
+  script: run.sh          # runs in $HPC_RUN_DIR inside a Slurm job; stdout -> stdout.txt
+  presets:
+    smoke:                # fast sanity check
+      nodes: 1
+      ntasks_per_node: 1
+      cpus_per_task: 4
+      time: "00:05:00"
+      args: {N: 1024, REPS: 3}
+      env: {OMP_NUM_THREADS: 4, OPENBLAS_NUM_THREADS: 4, BLIS_NUM_THREADS: 4}
+    single-node:          # whole node: 16 physical cores
+      nodes: 1
+      ntasks_per_node: 1
+      cpus_per_task: 16
+      time: "00:15:00"
+      args: {N: 8192, REPS: 5}
+      env:
+        OMP_NUM_THREADS: 16
+        OPENBLAS_NUM_THREADS: 16
+        BLIS_NUM_THREADS: 16
+        OMP_PROC_BIND: close
+        OMP_PLACES: cores
+validate:
+  script: validate.sh     # exit 0 = result is correct
+
+# Metrics parsed from run output. Exactly one must be primary (used for ranking).
+metrics:
+  - {name: gflops, file: stdout.txt, regex: '^GFLOPS=([0-9.]+)', unit: GFLOP/s, better: higher, primary: true}
+  - {name: max_rel_err, file: stdout.txt, regex: '^MAX_REL_ERR=([0-9.eE+-]+)', better: lower}

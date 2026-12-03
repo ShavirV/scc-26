@@ -1,0 +1,19 @@
+---
+# Optimisation profiles: compiler-family specific flags selected per stack.
+# HPC_OPT_FLAGS (exported by every stack) holds the entry for the stack compiler's family.
+# Profiles are deliberately conservative (no -ffast-math: HPL/HPCG residual checks must pass).
+# Add profiles here to experiment (e.g. a "znver5-lto"), then reference them from a stack.
+profiles:
+  generic:
+    gcc: "-O2"
+    llvm: "-O2"
+  native:
+    gcc: "-O3 -march=native -mtune=native"
+    llvm: "-O3 -march=native"
+  znver4:
+    gcc: "-O3 -march=znver4 -mtune=znver4"
+    llvm: "-O3 -march=znver4"
+  # EPYC 9135 is Zen 5. GCC needs >= 14 for znver5 (Rocky 9.5 system GCC 11 does not know it).
+  znver5:
+    gcc: "-O3 -march=znver5 -mtune=znver5"
+    llvm: "-O3 -march=znver5"

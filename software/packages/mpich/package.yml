@@ -1,0 +1,25 @@
+---
+name: mpich
+kind: mpi
+provides: [mpi]
+requires: {compiler: true}
+versions:
+  "4.2.3":
+    url: https://www.mpich.org/static/downloads/4.2.3/mpich-4.2.3.tar.gz
+    sha256: ""          # not verified yet (see openmpi recipe)
+options:
+  device: {default: "ch4:ofi", values: ["ch4:ofi", "ch4:ucx", "ch3:sock"]}
+env:
+  setenv:
+    MPI_HOME: "{prefix}"
+    MPICC: mpicc
+    MPICXX: mpicxx
+    MPIFC: mpifort
+    MPIRUN: mpiexec
+    HPC_MPI_NAME: mpich
+  prepend_path:
+    PATH: "{prefix}/bin"
+    LD_LIBRARY_PATH: "{prefix}/lib"
+    LIBRARY_PATH: "{prefix}/lib"
+    CPATH: "{prefix}/include"
+    MANPATH: "{prefix}/share/man"

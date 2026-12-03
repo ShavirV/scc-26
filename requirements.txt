@@ -1,0 +1,7 @@
+# Controller-side tooling (the cluster itself only needs python3-pyyaml, installed by Ansible).
+ansible-core>=2.15,<2.19
+ansible-lint
+yamllint
+ruff
+pytest
+pyyaml

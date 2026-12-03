@@ -1,0 +1,6 @@
+# {{ ansible_managed }}
+Host {% for h in groups['hpc_nodes'] %}{{ h }} {{ h }}.{{ cluster_domain }} {% endfor %}
+
+    StrictHostKeyChecking no
+    UserKnownHostsFile /dev/null
+    LogLevel ERROR

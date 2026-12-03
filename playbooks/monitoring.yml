@@ -1,0 +1,13 @@
+---
+- name: Node exporters
+  hosts: hpc_nodes
+  become: true
+  roles:
+    - {role: node_exporter, tags: [node_exporter, monitoring]}
+
+- name: Prometheus and Grafana
+  hosts: head
+  become: true
+  roles:
+    - {role: prometheus, tags: [prometheus, monitoring]}
+    - {role: grafana, tags: [grafana, monitoring]}

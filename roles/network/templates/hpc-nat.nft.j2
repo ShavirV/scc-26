@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+# Masquerade cluster traffic out of the WAN port. No filter chains: there is deliberately no firewall.
+table ip hpc_nat
+delete table ip hpc_nat
+table ip hpc_nat {
+  chain postrouting {
+    type nat hook postrouting priority 100;
+    ip saddr {{ cluster_subnet }} oifname "{{ network_wan_ifname }}" masquerade
+  }
+}

@@ -1,0 +1,15 @@
+---
+# GCC provided by the OS (gcc-toolset-N from AppStream, installed by roles/hpc_software).
+# To add a source-built GCC, add a version with `url:` + `sha256:` and write build.sh next to this file.
+name: gcc
+kind: compiler
+family: gcc
+provides: [c, cxx, fortran, openmp]
+versions:
+  "14":
+    system_prefix: /opt/rh/gcc-toolset-14/root/usr
+env:
+  setenv: {CC: gcc, CXX: g++, FC: gfortran, F77: gfortran, F90: gfortran}
+  prepend_path:
+    PATH: "{prefix}/bin"
+    LD_LIBRARY_PATH: "{prefix}/lib64"

@@ -1,0 +1,13 @@
+---
+- name: Apply sshd tweaks for many fast connections (no hardening by design)
+  ansible.builtin.template:
+    src: sshd-hpc.conf.j2
+    dest: /etc/ssh/sshd_config.d/50-hpc.conf
+    mode: "0600"
+  notify: Restart sshd
+
+- name: Client config - no host-key prompts between cluster nodes
+  ansible.builtin.template:
+    src: ssh-hpc.conf.j2
+    dest: /etc/ssh/ssh_config.d/50-hpc.conf
+    mode: "0644"

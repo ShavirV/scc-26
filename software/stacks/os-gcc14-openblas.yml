@@ -1,0 +1,7 @@
+---
+name: os-gcc14-openblas
+class: open
+description: "Open source, single-node: GCC 14 + OpenBLAS + FFTW (no MPI)"
+compiler: gcc@14
+profile: znver5
+libs: [openblas@0.3.28, fftw@3.3.10]

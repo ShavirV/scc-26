@@ -1,0 +1,17 @@
+# {{ ansible_managed }}
+[main]
+summary=HPC profile for AMD EPYC compute nodes
+include=throughput-performance
+
+[cpu]
+governor={{ tuning_governor }}
+energy_perf_bias=performance
+min_perf_pct=100
+
+[vm]
+transparent_hugepages={{ tuning_thp }}
+
+[sysctl]
+kernel.numa_balancing={{ tuning_numa_balancing }}
+vm.swappiness={{ tuning_swappiness }}
+vm.zone_reclaim_mode=0

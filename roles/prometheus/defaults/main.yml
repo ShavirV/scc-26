@@ -1,0 +1,12 @@
+---
+prometheus_version: 2.55.1
+prometheus_sha256: 19700bdd42ec31ee162e4079ebda4cd0a44432df4daa637141bdbea4b1cd8927      # linux-amd64, from upstream sha256sums.txt
+prometheus_url: >-
+  https://github.com/prometheus/prometheus/releases/download/v{{ prometheus_version }}/prometheus-{{ prometheus_version }}.linux-amd64.tar.gz
+prometheus_port: 9090
+prometheus_scrape_interval: 5s          # short interval: benchmark runs are minutes long
+prometheus_retention: 30d
+prometheus_data_dir: /var/lib/prometheus
+# Add another exporter either here (static) or by dropping a YAML file into /etc/prometheus/targets.d/
+# (file_sd, picked up without a restart):  - targets: ["head:9999"]  labels: {job: myservice}
+prometheus_extra_scrape_configs: []

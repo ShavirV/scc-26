@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Set SMT state ({{ tuning_smt }})
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'echo {{ tuning_smt }} > /sys/devices/system/cpu/smt/control'
+
+[Install]
+WantedBy=multi-user.target
