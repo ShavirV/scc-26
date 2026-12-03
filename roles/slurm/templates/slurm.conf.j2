@@ -1,4 +1,5 @@
 # {{ ansible_managed }}
+TmpFS={{ (scratch_mount | default('/scratch')) if (scratch_devices | default([]) | length > 0) else '/tmp' }}
 ClusterName={{ slurm_cluster_name }}
 SlurmctldHost={{ head_node }}
 SlurmUser=slurm
@@ -22,8 +23,8 @@ NodeName={{ h }} NodeAddr={{ hostvars[h].cluster_ip }} Sockets={{ hostvars[h].sl
 {% endfor %}
 PartitionName={{ slurm_partition }} Nodes=ALL Default=YES MaxTime=INFINITE State=UP
 {% if groups['compute'] | length > 0 %}
-# No switch: compute1<->compute2 traffic crosses the head node. `workers` excludes the head so multi-node MPI
-# benchmarks are not disturbed by it (compare against `{{ slurm_partition }}` which includes it).
+# `workers` excludes the head, which also runs slurmctld, NFS, Prometheus and Grafana: quieter nodes for multi-node
+# benchmarks (compare against `{{ slurm_partition }}`, which includes it).
 PartitionName=workers Nodes={{ groups['compute'] | join(',') }} Default=NO MaxTime=INFINITE State=UP
 {% endif %}
 {{ slurm_extra_conf }}

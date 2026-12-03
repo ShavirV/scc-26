@@ -3,7 +3,7 @@
 cluster_name: scc
 cluster_domain: scc.local
 cluster_timezone: Africa/Johannesburg
-cluster_subnet: 10.10.0.0/24            # EXAMPLE: the 10G node-to-node network (no switch: head bridges DAC links)
+cluster_subnet: 127.0.0.0/8            # EXAMPLE: the 10G node-to-node network (no switch: head bridges DAC links)
 network_mtu: 1500                       # must hold on every hop; validate.yml tests it. Use 1500 if jumbo frames fail
 head_node: "{{ groups['head'][0] }}"
 

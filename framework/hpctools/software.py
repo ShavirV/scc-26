@@ -14,6 +14,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -24,6 +25,7 @@ from .config import (
     hpc_root,
     load_yaml,
     package_dirs,
+    sha256_file,
     sha256_tree,
     stack_dir,
 )
@@ -402,6 +404,13 @@ def build_one(b: Build, stack: Stack, *, jobs: int, force: bool = False,
                 if not vf.exists():
                     raise HpcError(f"{b.key} needs a vendor archive that cannot be downloaded "
                                    f"automatically (licence click-through). Obtain it and place it at {vf}")
+                want = info.get("sha256", "")
+                if isinstance(want, dict):          # per-compiler hashes for "{compiler}" archives
+                    want = want.get(b.compiler[0] if b.compiler else "", "")
+                if want and sha256_file(vf) != want:
+                    raise HpcError(f"{vf}: sha256 mismatch (expected {want}); wrong or corrupted download")
+                if not want:
+                    print(f"WARNING: {vf.name} has no pinned sha256; got {sha256_file(vf)}", file=sys.stderr)
                 src = _extract(vf, workdir / "src")
             elif info.get("url"):
                 archive = fetch(info["url"], info.get("sha256", ""), info.get("filename", ""),

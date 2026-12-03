@@ -1,5 +1,7 @@
 ---
-cluster_ip: 10.10.0.3
+cluster_ip: 10.77.0.3
+# NIC name of the port cabled to each peer (python3 scripts/discover-links.py auto)
+network_mesh_ports: {headnode: REPLACE_PORT_TO_HEADNODE, compute1: REPLACE_PORT_TO_COMPUTE1}
 # Hardware per the organiser BOM (authoritative; team received upgrades/swaps, so re-verify): 1 socket x EPYC 9135 (16C),
 # RAM 128 GB (4 x 32 GB DDR5-6400 per BOM).
 # `slurmd -C` after install gives the exact RealMemory.

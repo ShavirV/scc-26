@@ -1,14 +1,4 @@
 ---
-# One adapter: internal network to the head. Internet arrives through the head's NAT, as on the real cluster.
-network_connections:
-  - name: cluster
-    ifname: enp0s3
-    type: ethernet
-    ip4: "{{ cluster_ip }}/24"
-    gw4: "{{ hostvars[head_node].cluster_ip }}"
-    dns4: [1.1.1.1, 8.8.8.8]
-    mtu: "{{ network_mtu }}"
-
 nfs_mounts:
   - {path: /home, src: "{{ hostvars[head_node].cluster_ip }}:/home"}
   - {path: "{{ hpc_root }}", src: "{{ hostvars[head_node].cluster_ip }}:{{ hpc_root }}"}

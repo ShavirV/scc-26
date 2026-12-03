@@ -1,0 +1,4 @@
+# {{ ansible_managed }}
+# Mesh links only: Open MPI's TCP BTL pairs interfaces by subnet, this keeps the dummy identity address and the WAN out.
+export OMPI_MCA_btl_tcp_if_include={{ network_mesh_links | map(attribute='net') | join(',') }}
+export OMPI_MCA_oob_tcp_if_include={{ network_mesh_links | map(attribute='net') | join(',') }}

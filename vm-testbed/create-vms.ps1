@@ -38,11 +38,14 @@ if ($Single) {
 }
 New-Vm "scc-head" $HeadRamMB 40960 { param($n)
     & $VBox modifyvm $n --nic1 nat --nictype1 82540EM
-    & $VBox modifyvm $n --nic2 intnet --intnet2 scc-p1 --nictype2 82540EM --nic-promisc2 allow-all
-    & $VBox modifyvm $n --nic3 intnet --intnet3 scc-p2 --nictype3 82540EM --nic-promisc3 allow-all
+    & $VBox modifyvm $n --nic2 intnet --intnet2 scc-p1 --nictype2 82540EM
+    & $VBox modifyvm $n --nic3 intnet --intnet3 scc-p2 --nictype3 82540EM
     & $ssh $n }
+# Full mesh: p1 = head<->compute1, p2 = head<->compute2, p3 = compute1<->compute2. No VM has more than one NAT adapter.
 New-Vm "scc-compute1" $ComputeRamMB 20480 { param($n)
-    & $VBox modifyvm $n --nic1 intnet --intnet1 scc-p1 --nictype1 82540EM }
+    & $VBox modifyvm $n --nic1 intnet --intnet1 scc-p1 --nictype1 82540EM
+    & $VBox modifyvm $n --nic2 intnet --intnet2 scc-p3 --nictype2 82540EM }
 New-Vm "scc-compute2" $ComputeRamMB 20480 { param($n)
-    & $VBox modifyvm $n --nic1 intnet --intnet1 scc-p2 --nictype1 82540EM }
+    & $VBox modifyvm $n --nic1 intnet --intnet1 scc-p2 --nictype1 82540EM
+    & $VBox modifyvm $n --nic2 intnet --intnet2 scc-p3 --nictype2 82540EM }
 Write-Host "Done. Start each VM and install Rocky (docs/vm-testbed.md, step 3)."

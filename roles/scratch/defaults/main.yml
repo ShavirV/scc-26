@@ -1,0 +1,11 @@
+---
+# Node-local scratch for job I/O. DESTRUCTIVE: only acts on the devices listed per host, and only with the confirmation flag.
+# Set per host in host_vars, e.g. (after checking `lsblk` on the real node):
+#   scratch_devices: [/dev/sdb]                     # one spare disk -> plain XFS (default recommendation)
+#   scratch_devices: [/dev/sdb, /dev/sdc]           # two or more spare disks -> mdadm RAID0 (fastest, no redundancy)
+#   scratch_confirm_wipe: true
+scratch_devices: []
+scratch_confirm_wipe: false
+scratch_mount: /scratch
+scratch_mount_options: noatime,nodiratime,logbufs=8
+scratch_raid_chunk_kb: 512

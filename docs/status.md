@@ -9,6 +9,10 @@ Verified here = executed in the authoring sandbox (no Rocky 9.5, no cluster, no 
 - `mem-triad` compiled with GCC and ran (OpenMP); `mpi-pingpong` compiled with MPICH.
 
 ## Not verified (needs the hardware or network)
+- Full-mesh network: the connection/route generator was rendered offline and the route tables inspected, but never applied by NetworkManager
+  (`routes4`, `dummy`, `route_metric4` handling in the installed community.general), nor the failover behaviour, nor Open MPI's pairing over three subnets.
+- `scripts/discover-links.py`: matching logic unit-tested with synthetic data; IPv6 link-local discovery, ssh bootstrap and `--apply` never run on real NICs.
+- `roles/scratch` (destructive disk setup) and the vendor-archive hash check were never executed.
 - VM test bed (`inventories/vm-test`, `vm-single`, `vm-testbed/create-vms.ps1`): inventories parse and lint; the PowerShell script and the VirtualBox steps were never run (no Windows/VirtualBox here).
 - Whether Rocky 9.5 repositories still resolve with the pin (first thing the VM test shows).
 - Every Ansible role on Rocky 9.5: package names (CRB `openblas-devel`, `gcc-toolset-14-*`, `clang`/`libomp`), NetworkManager
@@ -19,7 +23,7 @@ Verified here = executed in the authoring sandbox (no Rocky 9.5, no cluster, no 
 - Whether Zen 5 kernels in OpenBLAS 0.3.28 / BLIS 1.1 are good: that is what the framework exists to measure.
 
 ## Decided
-Organiser BOM is correct (32 GB DDR5-6400); no switch (head bridge + NAT, `workers` partition excludes the head); Rocky pinned to 9.5.
+Organiser BOM is correct (32 GB DDR5-6400); no switch: routed full mesh (3 cables, /30 per link, /32 identity per node) with head NAT uplink; Rocky pinned to 9.5.
 
 ## Fixed in this revision
 - Network was configured after `dnf`, so compute nodes had no internet: `infrastructure.yml` now brings up head then compute network first.
@@ -28,7 +32,7 @@ Organiser BOM is correct (32 GB DDR5-6400); no switch (head bridge + NAT, `worke
 - Controller on Rocky's Python 3.9 needs ansible-core 2.15 and community.general < 11: `requirements-controller.txt`.
 
 ## Open decisions (see assumptions file)
-NIC names and addressing, free SFP+ ports (direct compute1-compute2 link?), where Ansible runs, exact disk layout.
+NIC names (Sunday), venue address ranges (10.77.0.0/16 is an example), disk type/layout (`docs/storage.md`).
 
 ## Not implemented
 GPU roles (no GPUs in the BOM), Slurm accounting/slurmdbd (not needed for scoring; `AccountingStorageType=none`),

@@ -4,6 +4,30 @@
     name: [NetworkManager-libnm, python3-gobject-base, nftables]
     state: present
 
+- name: Mesh topology sanity (interface names must be filled in from the discovery step)
+  ansible.builtin.assert:
+    that:
+      - network_mesh_ports[item] is defined
+      - "'REPLACE' not in network_mesh_ports[item]"
+    fail_msg: >-
+      network_mesh_ports[{{ item }}] of {{ inventory_hostname }} is not set. Find the NIC names with
+      `python3 scripts/discover-links.py auto` (docs/network.md) and put them in host_vars/{{ inventory_hostname }}.yml
+    quiet: true
+  loop: "{{ network_mesh_links | selectattr('a', 'equalto', inventory_hostname) | map(attribute='b') | list
+            + network_mesh_links | selectattr('b', 'equalto', inventory_hostname) | map(attribute='a') | list }}"
+
+- name: NAT needs the real uplink interface name
+  ansible.builtin.assert:
+    that: network_wan_ifname | length > 0 and 'REPLACE' not in network_wan_ifname
+    fail_msg: "network_wan_ifname is not set for {{ inventory_hostname }} (scripts/discover-links.py prints it)"
+    quiet: true
+  when: network_nat_enabled | bool
+
+- name: Render this host's mesh connections
+  ansible.builtin.set_fact:
+    network_effective_connections: "{{ (lookup('ansible.builtin.template', 'mesh_connections.yml.j2') | from_yaml
+                                        if network_mesh_links | length > 0 else []) + network_connections }}"
+
 - name: Configure NetworkManager connections
   community.general.nmcli:
     conn_name: "{{ item.name }}"
@@ -14,14 +38,32 @@
     ip4: "{{ item.ip4 | default(omit) }}"
     gw4: "{{ item.gw4 | default(omit) }}"
     dns4: "{{ item.dns4 | default(omit) }}"
+    routes4: "{{ item.routes4 | default(omit) }}"
+    route_metric4: "{{ item.route_metric4 | default(omit) }}"
     method4: "{{ item.method4 | default(omit) }}"
     master: "{{ item.master | default(omit) }}"
     slave_type: "{{ 'bridge' if item.type == 'bridge-slave' else omit }}"
     stp: "{{ item.stp | default(omit) }}"
     mtu: "{{ item.mtu | default(omit) }}"
-  loop: "{{ network_connections }}"
+  loop: "{{ network_effective_connections }}"
   loop_control: {label: "{{ item.name }}"}
   notify: Activate connections
+
+- name: Forwarding and loose reverse-path filtering (needed for NAT on the head and for mesh failover)
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    sysctl_file: /etc/sysctl.d/90-hpc-network.conf
+    reload: true
+  loop: "{{ {'net.ipv4.ip_forward': 1, 'net.ipv4.conf.all.rp_filter': 2, 'net.ipv4.conf.default.rp_filter': 2} | dict2items }}"
+  when: network_mesh_links | length > 0 or network_nat_enabled | bool
+
+- name: Pin Open MPI TCP traffic to the mesh links (never the dummy identity or WAN interface)
+  ansible.builtin.template:
+    src: hpc-mpi-net.sh.j2
+    dest: /etc/profile.d/hpc-mpi-net.sh
+    mode: "0644"
+  when: network_mpi_env | bool and network_mesh_links | length > 0
 
 - name: Cluster hosts in /etc/hosts
   ansible.builtin.blockinfile:
@@ -33,13 +75,13 @@
       {% endfor %}
   when: network_manage_hosts | bool
 
-- name: Enable IPv4 forwarding on the head node
+- name: Enable IPv4 forwarding for NAT
   ansible.posix.sysctl:
     name: net.ipv4.ip_forward
     value: "1"
-    sysctl_file: /etc/sysctl.d/90-hpc-forward.conf
+    sysctl_file: /etc/sysctl.d/90-hpc-network.conf
     reload: true
-  when: network_nat_enabled | bool
+  when: network_nat_enabled | bool and network_mesh_links | length == 0
 
 - name: NAT rules (masquerade only, no filtering)
   ansible.builtin.template:

@@ -1,5 +1,7 @@
 ---
-cluster_ip: 10.10.0.1
+network_mesh_ports: {compute1: enp0s8, compute2: enp0s9}
+network_wan_ifname: enp0s3
+cluster_ip: 10.77.0.1
 # VM sizing from docs/vm-testbed.md; RealMemory must be BELOW the VM's RAM: confirm with `slurmd -C` and lower if needed.
 slurm_sockets: 1
 slurm_cores_per_socket: 2

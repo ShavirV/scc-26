@@ -18,7 +18,13 @@
   loop: "{{ validate_uids.results }}"
   loop_control: {label: "{{ item.item }}"}
 
-- name: Path MTU holds between all nodes (compute to compute crosses the head bridge)
+- name: Each peer's identity address is reached over its direct cable (mesh routing)
+  ansible.builtin.shell: "ip -4 route get {{ hostvars[item].cluster_ip }} | grep -q 'dev {{ network_mesh_ports[item] }}'"
+  loop: "{{ groups['hpc_nodes'] | difference([inventory_hostname]) }}"
+  changed_when: false
+  when: network_mesh_links | length > 0
+
+- name: Path MTU holds between all nodes
   ansible.builtin.command: "ping -c 2 -W 2 -M do -s {{ (network_mtu | int) - 28 }} {{ hostvars[item].cluster_ip }}"
   loop: "{{ groups['hpc_nodes'] | difference([inventory_hostname]) }}"
   changed_when: false

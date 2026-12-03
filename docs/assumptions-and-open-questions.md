@@ -17,11 +17,11 @@ workloads (HPCG, WRF, llama.cpp, ExaHyPE). Verify DIMM speed supported by the CP
 
 ## Other assumptions made
 - **Local OS install on every node** (as stated in the brief). The design sheet's PXE/NFS-root idea is not implemented.
-- **No switch (decided):** nodes are DAC-linked to the head, which bridges its SFP+ ports (`br-cluster`, STP off, MTU `network_mtu`) and NATs
-  the cluster to the WAN. One L2 subnet keeps Slurm/NFS/MPI simple. The cost: compute1<->compute2 traffic crosses the head's CPU and shares
-  its links. Mitigation: Slurm partition `workers` (compute1+2 only) vs `compute` (all three), `validate.yml` tests path MTU, and
-  `iperf3` should be run early. A direct compute1-compute2 cable (if free SFP+ ports exist) would remove the head from that path, see the
-  questions in chat. NIC names, addresses and the WAN port are placeholders until the hardware is seen.
+- **No switch, full mesh (decided):** three direct DAC cables (head-compute1, head-compute2, compute1-compute2), each a point-to-point /30,
+  plus a /32 identity address per node on a dummy interface (`cluster_ip`). Every node pair has a dedicated 10G link; no node forwards
+  other nodes' traffic in normal operation. The head's separate uplink port gives the compute nodes internet via NAT. If a cable fails,
+  higher-metric routes fail over through the third node. Details and the discovery procedure: `docs/network.md`. Addresses are
+  examples from 10.77.0.0/16; NIC names are placeholders until Sunday.
 - **The head node is also a compute node** in Slurm (48 cores total).
 - **Homogeneous CPUs**: builds happen on the head with `znver5` flags and run everywhere. `hpc hw detect` shows the
   compiler-detected `-march=native` for a sanity check.

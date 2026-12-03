@@ -1,0 +1,52 @@
+---
+- name: Local scratch
+  when: scratch_devices | length > 0
+  block:
+    - name: Refuse to touch disks without explicit confirmation
+      ansible.builtin.assert:
+        that: scratch_confirm_wipe | bool
+        fail_msg: "scratch_devices is set for {{ inventory_hostname }} but scratch_confirm_wipe is not true. Check `lsblk` and the OS disk first."
+        quiet: true
+
+    - name: Never use the disk that holds / or /boot
+      ansible.builtin.assert:
+        that: item not in (ansible_facts.mounts | map(attribute='device') | map('regex_replace', '[0-9p]+$', '') | list)
+        fail_msg: "{{ item }} appears to hold a mounted filesystem (OS disk?)"
+        quiet: true
+      loop: "{{ scratch_devices }}"
+
+    - name: Tools
+      ansible.builtin.dnf:
+        name: "{{ ['xfsprogs'] + (['mdadm'] if scratch_devices | length > 1 else []) }}"
+        state: present
+
+    - name: Create RAID0 across the scratch disks (only if the array does not exist yet)
+      ansible.builtin.command: >-
+        mdadm --create /dev/md/scratch --level=0 --raid-devices={{ scratch_devices | length }}
+        --chunk={{ scratch_raid_chunk_kb }} --run {{ scratch_devices | join(' ') }}
+      args: {creates: /dev/md/scratch}
+      when: scratch_devices | length > 1
+
+    - name: Persist the RAID definition
+      ansible.builtin.shell: mdadm --detail --scan > /etc/mdadm.conf
+      changed_when: false
+      when: scratch_devices | length > 1
+
+    - name: XFS on the scratch device (skipped when a filesystem is already there)
+      community.general.filesystem:
+        fstype: xfs
+        dev: "{{ '/dev/md/scratch' if scratch_devices | length > 1 else scratch_devices[0] }}"
+
+    - name: Mount scratch
+      ansible.posix.mount:
+        path: "{{ scratch_mount }}"
+        src: "{{ '/dev/md/scratch' if scratch_devices | length > 1 else scratch_devices[0] }}"
+        fstype: xfs
+        opts: "{{ scratch_mount_options }}"
+        state: mounted
+
+    - name: World-writable with sticky bit, per-user directories are made by jobs
+      ansible.builtin.file:
+        path: "{{ scratch_mount }}"
+        state: directory
+        mode: "1777"

@@ -23,4 +23,5 @@
     - {role: users, tags: [users, infra]}
     - {role: ssh, tags: [ssh, infra]}
     - {role: nfs, tags: [nfs, infra]}
+    - {role: scratch, tags: [scratch, infra]}
     - {role: tuning, tags: [tuning, infra]}

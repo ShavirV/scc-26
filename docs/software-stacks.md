@@ -31,9 +31,14 @@ nationals benchmarks: parallel `hdf5` (SPECFEM3D), `netcdf-c`/`netcdf-fortran` (
 `mkl` vendor recipe if a benchmark justifies testing it (it runs on AMD; compare, do not assume).
 
 ### Vendor archives (AOCC, AOCL)
-AMD downloads need a licence click-through. Download once, put the file in `$HPC_ROOT/cache/vendor/` with the name the
-recipe expects (`aocc-compiler-5.0.0.tar`, `aocl-linux-gcc-5.0.0.tar.gz`, `aocl-linux-aocc-5.0.0.tar.gz`).
-These two recipes were written from AMD's documentation and **never run**: check install layout and library names on first build.
+AOCC and AOCL are **free** (no purchase, no account needed as far as AMD's pages show) but the downloads sit behind a click-through EULA
+on amd.com, and AMD's terms restrict redistribution: download once per person in a browser, accept the EULA, and put the file in
+`$HPC_ROOT/cache/vendor/` (`/opt/hpc/cache/vendor/`) under the name the recipe expects (`aocc-compiler-5.0.0.tar`,
+`aocl-linux-gcc-5.0.0.tar.gz`, `aocl-linux-aocc-5.0.0.tar.gz`). Do not commit them to Git. The framework verifies a pinned `sha256` when the
+recipe has one (AOCC 5.0.0 is pinned from AMD's published checksum; AOCL is not yet: the build prints the hash of what you supplied, pin it).
+AMD has newer releases (AOCC 5.1/5.2; AOCL 5.x): for Zen 5 prefer a version that documents Zen 5 support, then copy the recipe and edit the
+version/filename. AOCL's core libraries (BLIS, libFLAME, FFTW fork) also have open-source repositories on github.com/amd if the binary
+package is inconvenient. Intel oneMKL is a separate, also free, download with its own licence.
 
 ## Stack: `software/stacks/<name>.yml`
 

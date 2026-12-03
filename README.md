@@ -82,7 +82,7 @@ hpc verify-links --stack S <binary>       # which BLAS/MPI/FFT libs are really l
 
 More: [`docs/architecture.md`](docs/architecture.md), [`docs/software-stacks.md`](docs/software-stacks.md),
 [`docs/benchmark-interface.md`](docs/benchmark-interface.md) (**read this to add a benchmark**),
-[`docs/extending.md`](docs/extending.md), [`docs/operations.md`](docs/operations.md), [`docs/vm-testbed.md`](docs/vm-testbed.md) (rehearse on VirtualBox), [`docs/os-pinning.md`](docs/os-pinning.md), [`docs/status.md`](docs/status.md), [`docs/nationals-benchmarks.md`](docs/nationals-benchmarks.md).
+[`docs/extending.md`](docs/extending.md), [`docs/operations.md`](docs/operations.md), [`docs/vm-testbed.md`](docs/vm-testbed.md) (rehearse on VirtualBox), [`docs/os-pinning.md`](docs/os-pinning.md), [`docs/network.md`](docs/network.md), [`docs/storage.md`](docs/storage.md), [`docs/status.md`](docs/status.md), [`docs/nationals-benchmarks.md`](docs/nationals-benchmarks.md).
 
 ## Development
 

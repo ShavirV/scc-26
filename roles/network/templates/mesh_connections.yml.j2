@@ -1,0 +1,38 @@
+{# Renders this host's NetworkManager connections as YAML. Metric 100 = direct path, 200 = failover via a transit node. #}
+{% set me = inventory_hostname %}
+{% set ns = namespace(direct=[]) %}
+{% for l in network_mesh_links if me in (l.a, l.b) %}{% set ns.direct = ns.direct + [(l.b if l.a == me else l.a)] %}{% endfor %}
+- {name: cluster-id, ifname: "{{ network_id_ifname }}", type: dummy, ip4: "{{ cluster_ip }}/32"}
+{% for l in network_mesh_links if me in (l.a, l.b) %}
+{% set peer = l.b if l.a == me else l.a %}
+{% set my_ip = l.a_ip if l.a == me else l.b_ip %}
+{% set peer_ip = l.b_ip if l.a == me else l.a_ip %}
+- name: mesh-{{ peer }}
+  ifname: "{{ network_mesh_ports[peer] }}"
+  type: ethernet
+  ip4: "{{ my_ip }}/{{ network_mesh_prefix }}"
+  mtu: {{ network_mtu }}
+{% if me not in groups['head'] %}
+{# compute nodes: default route via the head (direct link preferred), failover via the other compute node #}
+{%   if peer in groups['head'] %}
+  gw4: "{{ peer_ip }}"
+  dns4: {{ network_dns | to_json }}
+  route_metric4: 100
+{%   elif network_mesh_failover | bool %}
+  gw4: "{{ peer_ip }}"
+  dns4: {{ network_dns | to_json }}
+  route_metric4: 200
+{%   endif %}
+{% endif %}
+  routes4:
+{% for o in groups['hpc_nodes'] if o != me and o != peer %}
+{%   if o in ns.direct %}
+{%     if network_mesh_failover | bool %}
+    - "{{ hostvars[o].cluster_ip }}/32 {{ peer_ip }} 200"
+{%     endif %}
+{%   else %}
+    - "{{ hostvars[o].cluster_ip }}/32 {{ peer_ip }} 100"
+{%   endif %}
+{% endfor %}
+    - "{{ hostvars[peer].cluster_ip }}/32 {{ peer_ip }} 100"
+{% endfor %}

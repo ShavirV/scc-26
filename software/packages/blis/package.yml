@@ -8,7 +8,7 @@ versions:
   "1.1":
     url: https://github.com/flame/blis/archive/refs/tags/1.1.tar.gz
     filename: blis-1.1.tar.gz
-    sha256: ""          # not verified yet (see openmpi recipe)
+    sha256: "847c035809b8994c077ade737a4813601db96c4cf0d903d08ba6a9b8ee0fe03e"   # GitHub tag archive, hashed 2026-12; GitHub may regenerate archives
 options:
   threading: {default: openmp, values: [openmp, pthreads, none]}
   config: {default: auto, values: [auto, zen5, zen4, zen3, x86_64]}   # try zen5 if this BLIS version has it

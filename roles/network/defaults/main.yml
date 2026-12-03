@@ -1,5 +1,19 @@
 ---
-network_connections: []                 # see inventories/cluster/group_vars/{head,compute}.yml
-network_nat_enabled: false
-network_wan_ifname: ""
+# Extra / explicit NetworkManager connections, always applied (used by single-VM and odd setups).
+network_connections: []
+
+# Full-mesh topology, no switch (see docs/network.md). Each link is a point-to-point /30 between two nodes:
+#   {a: hostA, b: hostB, net: 10.77.1.0/30, a_ip: 10.77.1.1, b_ip: 10.77.1.2}
+# The interface of THIS host for each peer comes from the per-host variable `network_mesh_ports: {peer: ifname}`.
+# `cluster_ip` of every node is a /32 "identity" address on a dummy interface, routed over the direct links.
+network_mesh_links: []
+network_mesh_ports: {}
+network_mesh_prefix: 30
+network_mesh_failover: true             # higher-metric routes via the third node if a direct cable fails
+network_id_ifname: scc0                 # dummy interface carrying cluster_ip
+network_mpi_env: true                   # /etc/profile.d: pin Open MPI TCP traffic to the mesh links
+
+network_nat_enabled: false              # head only: masquerade cluster traffic out of the WAN port
+network_wan_ifname: ""                  # head only; the WAN connection itself is left to the OS installer (DHCP)
 network_manage_hosts: true
+network_dns: [1.1.1.1, 8.8.8.8]

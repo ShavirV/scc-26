@@ -1,12 +1,5 @@
 ---
-# VirtualBox adapters on the head: 1 = NAT (WAN), 2 = internal "scc-p1" (to compute1), 3 = internal "scc-p2" (to compute2).
-# Check with `ip -br link`; with the default Intel PRO/1000 adapters they are enp0s3, enp0s8, enp0s9.
-network_connections:
-  - {name: br-cluster, ifname: br-cluster, type: bridge, ip4: "{{ cluster_ip }}/24", stp: false, mtu: "{{ network_mtu }}"}
-  - {name: cluster-p1, ifname: enp0s8, type: bridge-slave, master: br-cluster, mtu: "{{ network_mtu }}"}
-  - {name: cluster-p2, ifname: enp0s9, type: bridge-slave, master: br-cluster, mtu: "{{ network_mtu }}"}
 network_nat_enabled: true
-network_wan_ifname: enp0s3
 
 nfs_exports:
   - {path: /home}

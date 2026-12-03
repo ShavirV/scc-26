@@ -6,7 +6,7 @@ requires: {compiler: true}
 versions:
   "4.2.3":
     url: https://www.mpich.org/static/downloads/4.2.3/mpich-4.2.3.tar.gz
-    sha256: ""          # not verified yet (see openmpi recipe)
+    sha256: "7a019180c51d1738ad9c5d8d452314de65e828ee240bcb2d1f80de9a65be88a8"   # same hash for the GitHub release asset; verify against mpich.org on first fetch
 options:
   device: {default: "ch4:ofi", values: ["ch4:ofi", "ch4:ucx", "ch3:sock"]}
 env:

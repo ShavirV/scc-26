@@ -2,7 +2,7 @@
 - name: Activate connections
   ansible.builtin.shell: |
     set -o pipefail
-    for c in {% for i in network_connections %}'{{ i.name }}' {% endfor %}; do nmcli connection up "$c" || true; done
+    for c in {% for i in network_effective_connections %}'{{ i.name }}' {% endfor %}; do nmcli connection up "$c" || true; done
   args: {executable: /bin/bash}
   changed_when: true
 
