@@ -1,0 +1,7 @@
+---
+name: vm-gcc14-openblas
+class: open
+description: "VM test bed only: GCC 14 + OpenBLAS tuned for whatever CPU the VM sees (never znver5 flags on a non-Zen5 host)"
+compiler: gcc@14
+profile: native
+libs: [openblas@0.3.28]

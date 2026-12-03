@@ -3,16 +3,18 @@
 cluster_name: scc
 cluster_domain: scc.local
 cluster_timezone: Africa/Johannesburg
-cluster_subnet: 10.10.0.0/24            # EXAMPLE: the 10G node-to-node network
+cluster_subnet: 10.10.0.0/24            # EXAMPLE: the 10G node-to-node network (no switch: head bridges DAC links)
+network_mtu: 9000                       # must hold on every hop; validate.yml tests it. Use 1500 if jumbo frames fail
 head_node: "{{ groups['head'][0] }}"
 
 # Shared software/state root, exported from the head node.
 hpc_root: /opt/hpc
 
 # ---- Packages / OS ----
-# Stay on 9.5 even after `dnf update`: Rocky moves old minors to the vault. VERIFY the repo
-# URLs resolve for 9.5 before enabling (leave "" to follow the latest 9.x).
-base_dnf_releasever: ""
+# Rocky is pinned to 9.5 (competition OS; no mid-event drift of kernel/glibc/toolchains). See docs/os-pinning.md.
+# The pin makes dnf resolve `$releasever` as 9.5. EPEL has no "9.5" repo, so roles/base points EPEL at "9".
+base_dnf_releasever: "9.5"
+base_epel_releasever: "9"
 base_packages:
   - vim-enhanced
   - tmux

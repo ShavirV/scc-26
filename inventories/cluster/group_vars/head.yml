@@ -2,9 +2,9 @@
 # Head node: hub of the 10G star, WAN uplink, NFS/Slurm controller, monitoring.
 # Interface names are NOT KNOWN yet: run `ip -br link` on the installed node and edit.
 network_connections:
-  - {name: br-cluster, ifname: br-cluster, type: bridge, ip4: "{{ cluster_ip }}/24", stp: false, mtu: 9000}
-  - {name: cluster-p1, ifname: REPLACE_SFP_PORT_1, type: bridge-slave, master: br-cluster, mtu: 9000}   # DAC -> compute1
-  - {name: cluster-p2, ifname: REPLACE_SFP_PORT_2, type: bridge-slave, master: br-cluster, mtu: 9000}   # DAC -> compute2
+  - {name: br-cluster, ifname: br-cluster, type: bridge, ip4: "{{ cluster_ip }}/24", stp: false, mtu: "{{ network_mtu }}"}
+  - {name: cluster-p1, ifname: REPLACE_SFP_PORT_1, type: bridge-slave, master: br-cluster, mtu: "{{ network_mtu }}"}   # DAC -> compute1
+  - {name: cluster-p2, ifname: REPLACE_SFP_PORT_2, type: bridge-slave, master: br-cluster, mtu: "{{ network_mtu }}"}   # DAC -> compute2
   - {name: wan, ifname: REPLACE_WAN_PORT, type: ethernet, method4: auto}                                # 1G BASE-T uplink
 network_nat_enabled: true               # head masquerades compute-node traffic out of the WAN port
 network_wan_ifname: REPLACE_WAN_PORT

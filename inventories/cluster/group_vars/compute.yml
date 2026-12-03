@@ -6,7 +6,7 @@ network_connections:
     ip4: "{{ cluster_ip }}/24"
     gw4: "{{ hostvars[head_node].cluster_ip }}"
     dns4: [1.1.1.1, 8.8.8.8]
-    mtu: 9000
+    mtu: "{{ network_mtu }}"
 
 nfs_mounts:
   - {path: /home, src: "{{ hostvars[head_node].cluster_ip }}:/home"}

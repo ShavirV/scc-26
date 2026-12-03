@@ -1,11 +1,24 @@
 ---
 # OS, network, users, shared filesystems, kernel/CPU tuning.
+# Network goes first and head before compute: there is no switch, the head bridges the DAC links and NATs
+# the compute nodes to the internet, so compute nodes cannot `dnf` until the head's network is up.
+- name: Network (head first)
+  hosts: head
+  become: true
+  roles:
+    - {role: network, tags: [network, infra]}
+
+- name: Network (compute nodes, reachable through the head's bridge)
+  hosts: compute
+  become: true
+  roles:
+    - {role: network, tags: [network, infra]}
+
 - name: Cluster infrastructure
   hosts: hpc_nodes
   become: true
   roles:
     - {role: base, tags: [base, infra]}
-    - {role: network, tags: [network, infra]}
     - {role: chrony, tags: [chrony, infra]}
     - {role: users, tags: [users, infra]}
     - {role: ssh, tags: [ssh, infra]}

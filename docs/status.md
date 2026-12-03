@@ -9,6 +9,8 @@ Verified here = executed in the authoring sandbox (no Rocky 9.5, no cluster, no 
 - `mem-triad` compiled with GCC and ran (OpenMP); `mpi-pingpong` compiled with MPICH.
 
 ## Not verified (needs the hardware or network)
+- VM test bed (`inventories/vm-test`, `vm-single`, `vm-testbed/create-vms.ps1`): inventories parse and lint; the PowerShell script and the VirtualBox steps were never run (no Windows/VirtualBox here).
+- Whether Rocky 9.5 repositories still resolve with the pin (first thing the VM test shows).
 - Every Ansible role on Rocky 9.5: package names (CRB `openblas-devel`, `gcc-toolset-14-*`, `clang`/`libomp`), NetworkManager
   bridge, NFS, tuned, grubby, SMT unit, Slurm RPM build, Prometheus/Grafana install, and all `validate` assertions.
 - `mpi-pingpong` execution (MPI launch is broken in the sandbox: even a hello-world got rank 0/1 twice).
@@ -16,8 +18,17 @@ Verified here = executed in the authoring sandbox (no Rocky 9.5, no cluster, no 
 - AOCC/AOCL recipes (vendor archives, never run); Clang `-march=znver5` support in the distro Clang version.
 - Whether Zen 5 kernels in OpenBLAS 0.3.28 / BLIS 1.1 are good: that is what the framework exists to measure.
 
+## Decided
+Organiser BOM is correct (32 GB DDR5-6400); no switch (head bridge + NAT, `workers` partition excludes the head); Rocky pinned to 9.5.
+
+## Fixed in this revision
+- Network was configured after `dnf`, so compute nodes had no internet: `infrastructure.yml` now brings up head then compute network first.
+- `nmcli` module prerequisites (`NetworkManager-libnm`, `python3-gobject-base`) were never installed.
+- EPEL repos break under a 9.5 pin (no `epel-9.5`): mapped to `9`.
+- Controller on Rocky's Python 3.9 needs ansible-core 2.15 and community.general < 11: `requirements-controller.txt`.
+
 ## Open decisions (see assumptions file)
-Real memory size/DIMMs, NIC names and addressing, bridge vs switch, whether to stay on 9.5 after `dnf update`.
+NIC names and addressing, free SFP+ ports (direct compute1-compute2 link?), where Ansible runs, exact disk layout.
 
 ## Not implemented
 GPU roles (no GPUs in the BOM), Slurm accounting/slurmdbd (not needed for scoring; `AccountingStorageType=none`),

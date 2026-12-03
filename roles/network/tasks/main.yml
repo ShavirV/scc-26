@@ -1,4 +1,9 @@
 ---
+- name: Packages the nmcli module needs (head has WAN access before any other node)
+  ansible.builtin.dnf:
+    name: [NetworkManager-libnm, python3-gobject-base, nftables]
+    state: present
+
 - name: Configure NetworkManager connections
   community.general.nmcli:
     conn_name: "{{ item.name }}"

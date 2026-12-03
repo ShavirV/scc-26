@@ -8,9 +8,21 @@
    - `group_vars/all/main.yml`: users, timezone, `base_dnf_releasever` (see the open questions).
 3. BIOS checklist (not automatable here): see `assumptions-and-open-questions.md`.
 
+## Where Ansible runs
+The compute nodes are only reachable through the head's bridge (no switch). Run Ansible **from the head node** (install it there:
+`dnf install -y python3-pip git unzip && pip3 install --user -r requirements-controller.txt && ansible-galaxy collection install -r requirements.yml`; log in again so `~/.local/bin` is on PATH) or from a
+laptop with `ansible_ssh_common_args: -o ProxyJump=<user>@<head WAN address>` on the compute group. For a head-local controller set
+`ansible_connection: local` on the head (as `inventories/vm-test` does).
+
+## Network bring-up order (no switch)
+At install time give each compute node a static address on its DAC port (gateway = head, DNS 1.1.1.1). The head's WAN comes from the
+installer. Then `ansible-playbook playbooks/infrastructure.yml --tags network`: it configures the head (bridge, NAT) before the compute
+nodes, so the compute nodes can reach the internet before the base role runs `dnf`. Install your SSH key on the compute nodes
+(`ssh-copy-id`) once the bridge is up; `bootstrap.yml` does the same with sshpass.
+
 ## Run order
 ```bash
-ansible-playbook playbooks/bootstrap.yml --ask-pass -e bootstrap_pubkey_file=~/.ssh/id_ed25519.pub
+ansible-playbook playbooks/bootstrap.yml --ask-pass -e bootstrap_pubkey_file=~/.ssh/id_ed25519.pub   # or ssh-copy-id
 ansible-playbook playbooks/infrastructure.yml      # reboot if it reports kernel-argument changes
 ansible-playbook playbooks/services.yml
 ansible-playbook playbooks/monitoring.yml

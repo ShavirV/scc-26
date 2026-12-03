@@ -18,7 +18,12 @@ JobAcctGatherType=jobacct_gather/cgroup
 SlurmctldTimeout=120
 SlurmdTimeout=300
 {% for h in groups['hpc_nodes'] %}
-NodeName={{ h }} NodeAddr={{ hostvars[h].cluster_ip }} Sockets={{ hostvars[h].slurm_sockets }} CoresPerSocket={{ hostvars[h].slurm_cores_per_socket }} ThreadsPerCore={{ 2 if tuning_smt | default('on') == 'on' else 1 }} RealMemory={{ hostvars[h].slurm_real_memory_mb }} State=UNKNOWN
+NodeName={{ h }} NodeAddr={{ hostvars[h].cluster_ip }} Sockets={{ hostvars[h].slurm_sockets }} CoresPerSocket={{ hostvars[h].slurm_cores_per_socket }} ThreadsPerCore={{ hostvars[h].slurm_threads_per_core | default(2 if tuning_smt | default('on') == 'on' else 1) }} RealMemory={{ hostvars[h].slurm_real_memory_mb }} State=UNKNOWN
 {% endfor %}
 PartitionName={{ slurm_partition }} Nodes=ALL Default=YES MaxTime=INFINITE State=UP
+{% if groups['compute'] | length > 0 %}
+# No switch: compute1<->compute2 traffic crosses the head node. `workers` excludes the head so multi-node MPI
+# benchmarks are not disturbed by it (compare against `{{ slurm_partition }}` which includes it).
+PartitionName=workers Nodes={{ groups['compute'] | join(',') }} Default=NO MaxTime=INFINITE State=UP
+{% endif %}
 {{ slurm_extra_conf }}

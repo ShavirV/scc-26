@@ -1,0 +1,6 @@
+---
+cluster_ip: 127.0.0.1                   # single node: Slurm talks to itself
+slurm_sockets: 1
+slurm_cores_per_socket: 2
+slurm_threads_per_core: 1
+slurm_real_memory_mb: 3400

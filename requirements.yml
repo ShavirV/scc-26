@@ -2,3 +2,4 @@
 collections:
   - name: ansible.posix
   - name: community.general
+    version: ">=9.0.0,<11.0.0"     # 11.x needs ansible-core >= 2.17; Rocky 9's Python 3.9 stops at 2.15

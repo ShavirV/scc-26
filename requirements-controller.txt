@@ -1,0 +1,3 @@
+# Minimal controller install (e.g. on the head node's Python 3.9): pip install --user -r requirements-controller.txt
+ansible-core>=2.15,<2.19
+pyyaml

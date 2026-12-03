@@ -1,7 +1,8 @@
 ---
 cluster_ip: 10.10.0.1
-# Source: SCC_UPtime_v8 design sheet (1 socket x EPYC 9135, 16 cores). The CSIR BOM lists different
-# DIMMs (32GB, 2 or 4 per node): confirm with `free -m` after install and edit.
+# Hardware per the organiser BOM (authoritative; team received upgrades/swaps, so re-verify): 1 socket x EPYC 9135 (16C),
+# RAM 64 GB (2 x 32 GB DDR5-6400 per BOM).
+# `slurmd -C` after install gives the exact RealMemory.
 slurm_sockets: 1
 slurm_cores_per_socket: 16
 slurm_real_memory_mb: null              # REQUIRED: set from `slurmd -C` on the installed node

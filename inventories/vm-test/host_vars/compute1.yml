@@ -1,0 +1,7 @@
+---
+cluster_ip: 10.10.0.2
+# VM sizing from docs/vm-testbed.md; RealMemory must be BELOW the VM's RAM: confirm with `slurmd -C` and lower if needed.
+slurm_sockets: 1
+slurm_cores_per_socket: 2
+slurm_threads_per_core: 1
+slurm_real_memory_mb: 1500

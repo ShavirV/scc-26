@@ -9,22 +9,25 @@ Nothing here has been verified on the real machines. Items marked **DECIDE** cha
 | Memory | 16 GB DDR5-4800 RDIMMs; head 2, compute 4 | 32 GB DDR5-6400 RDIMMs; head 2, compute 4 |
 | Disks | head 1x 600 GB, compute 1x 300 GB (HDD) | 2x 300 GB (head), 2 per compute line |
 | Boot | PXE / network boot from head (design notes) | n/a |
-**DECIDE:** which is real. The repo makes `slurm_real_memory_mb` a required per-host value and assumes nothing else.
+**DECIDED:** the organiser BOM is correct (32 GB DDR5-6400; head 2 DIMMs = 64 GB, compute 4 = 128 GB), but the team received upgrades/swaps, so
+re-verify with `dmidecode -t memory` and `lsblk`. `slurm_real_memory_mb` stays a required per-host value (take it from `slurmd -C`).
 Either way only 4 of 12 memory channels are populated on compute nodes (2 on the head), which limits bandwidth-bound
 workloads (HPCG, WRF, llama.cpp, ExaHyPE). Verify DIMM speed supported by the CPU/board on arrival
 (`dmidecode -t memory`, `hpc hw detect --full`).
 
 ## Other assumptions made
 - **Local OS install on every node** (as stated in the brief). The design sheet's PXE/NFS-root idea is not implemented.
-- **No switch:** nodes are DAC-linked to the head. The repo bridges the head's SFP+ ports (`br-cluster`) so compute-to-compute
-  traffic crosses the head at L2. **DECIDE:** bridge vs routed vs getting a switch; bridging costs head CPU and caps
-  2-hop MPI traffic at one 10G link. Measure with `iperf3` early. NIC names, addresses and the WAN port are placeholders.
+- **No switch (decided):** nodes are DAC-linked to the head, which bridges its SFP+ ports (`br-cluster`, STP off, MTU `network_mtu`) and NATs
+  the cluster to the WAN. One L2 subnet keeps Slurm/NFS/MPI simple. The cost: compute1<->compute2 traffic crosses the head's CPU and shares
+  its links. Mitigation: Slurm partition `workers` (compute1+2 only) vs `compute` (all three), `validate.yml` tests path MTU, and
+  `iperf3` should be run early. A direct compute1-compute2 cable (if free SFP+ ports exist) would remove the head from that path, see the
+  questions in chat. NIC names, addresses and the WAN port are placeholders until the hardware is seen.
 - **The head node is also a compute node** in Slurm (48 cores total).
 - **Homogeneous CPUs**: builds happen on the head with `znver5` flags and run everywhere. `hpc hw detect` shows the
   compiler-detected `-march=native` for a sanity check.
-- **Rocky stays on 9.5**: `base_dnf_releasever` is empty by default, so `dnf` may move to a later 9.x. **DECIDE** (and
-  verify the vault mirrors) if exact 9.5 matters. The repo assumes `gcc-toolset-14` exists in 9.5 AppStream and that the 9.5
-  kernel handles Zen 5 (check `cpupower frequency-info`, `lscpu` model name, THP, NUMA).
+- **Rocky is pinned to 9.5 (decided)**, see `docs/os-pinning.md` for the rationale and the offline-mirror fallback. The repo assumes
+  `gcc-toolset-14` exists in 9.5 AppStream and that the 9.5 kernel handles Zen 5 (check `lscpu`, THP, NUMA). The VM test bed verifies the
+  repository and package assumptions.
 - **SMT** stays on (`tuning_smt: "on"`), Slurm sees 2 threads/core. Compare off/on for HPL/HPCG.
 - **Nodes have no InfiniBand/RoCE** per the BOM; MPI uses TCP over 10GbE.
 - **No GPUs**, so no GPU monitoring.

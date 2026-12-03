@@ -1,0 +1,8 @@
+---
+name: vm-gcc14-mpich-openblas
+class: open
+description: "VM test bed only: GCC 14 + MPICH + OpenBLAS, native flags"
+compiler: gcc@14
+profile: native
+mpi: mpich@4.2.3
+libs: [openblas@0.3.28]

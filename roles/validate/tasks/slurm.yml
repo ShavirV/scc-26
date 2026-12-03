@@ -27,7 +27,7 @@
       loop: "{{ groups['hpc_nodes'] }}"
       failed_when: >-
         ('CPUTot=' ~ (hostvars[item].slurm_sockets * hostvars[item].slurm_cores_per_socket
-        * (2 if tuning_smt | default('on') == 'on' else 1))) not in validate_scontrol.stdout
+        * (hostvars[item].slurm_threads_per_core | default(2 if tuning_smt | default('on') == 'on' else 1)))) not in validate_scontrol.stdout
         or ('RealMemory=' ~ hostvars[item].slurm_real_memory_mb) not in validate_scontrol.stdout
 
     - name: One task on every node

@@ -1,0 +1,5 @@
+---
+network_connections: []                 # leave the installer's NAT/host-only setup alone
+network_nat_enabled: false
+network_manage_hosts: true
+nfs_exports: []                         # nothing to export: /home and /opt/hpc are local
