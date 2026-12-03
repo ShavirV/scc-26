@@ -98,6 +98,15 @@ Comparison groups by (preset, args, stack) and ranks the **best** valid run per 
 so different problem sizes are never mixed. Each run's `result.json` records the stack components, git commit
 (+dirty flag), preset/args, hardware summary of the submit host and Slurm job id.
 
+## Library link verification
+After each run the framework checks which BLAS/LAPACK/FFT/MPI libraries `$HPC_INSTALL_DIR/bin/*` resolve (see
+`docs/software-stacks.md`). Statically linked or non-standard layouts can adjust it in `benchmark.yml`:
+`link_check: {enabled: true, enforce: true}`. Results record `linkcheck: passed|failed|skipped`.
+
+## Reference benchmarks
+`blas-dgemm` (BLAS), `mem-triad` (OpenMP memory bandwidth) and `mpi-pingpong` (MPI latency/bandwidth) are small and
+also used by `validate.yml --tags perf`. Copy the closest one with `hpc bench new`.
+
 ## Rules of thumb
 - Keep competition constraints in the benchmark's README (e.g. llama.cpp source must stay unmodified).
 - Make a fast `smoke` preset (< 2 min) so changes can be checked before long runs.

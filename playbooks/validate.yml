@@ -1,0 +1,9 @@
+---
+# Read-only checks. Everything runs against the live cluster; a failed assertion is a real problem.
+#   ansible-playbook playbooks/validate.yml                       # infra, software, slurm, monitoring
+#   ansible-playbook playbooks/validate.yml --tags perf           # builds/run smoke benchmarks (slow, needs stacks)
+- name: Validate cluster
+  hosts: hpc_nodes
+  become: true
+  roles:
+    - {role: validate, tags: [validate]}

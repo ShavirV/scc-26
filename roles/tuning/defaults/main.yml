@@ -4,6 +4,10 @@ tuning_governor: performance
 tuning_thp: always                      # always|madvise|never; measure per benchmark (llama.cpp/WRF may differ)
 tuning_smt: "on"                        # "on"|"off". 16 cores/node: SMT-off is a standard HPL experiment
 tuning_numa_balancing: 0
+tuning_nr_hugepages: 0                  # explicit 2 MiB pages (vm.nr_hugepages); reserves RAM immediately, 0 = off
+tuning_irqbalance: true                 # false = stop irqbalance (NIC IRQs then stay where the driver put them)
+tuning_nic_irq_cpus: ""                 # e.g. "0-3": pin the cluster NIC IRQs to these CPUs (empty = leave alone)
+tuning_nic_irq_ifname: "{{ network_wan_ifname | default('') }}"   # interface whose IRQs to pin (set per host)
 tuning_swappiness: 1
 tuning_kernel_args:
   - mitigations=off                     # performance over security: no CPU vulnerability mitigations

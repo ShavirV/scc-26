@@ -98,6 +98,28 @@ def cmd_env(a):
         print(f'export {var}={shlex.quote(":".join(paths))}"${{{var}:+:${var}}}"')
 
 
+def cmd_verify_links(a):
+    from . import linkcheck as L
+    stack = S.load_stack(a.stack)
+    bins = [Path(b) for b in a.binary]
+    if a.install_dir:
+        d = Path(a.install_dir) / "bin"
+        bins += [p for p in sorted(d.glob("*")) if p.is_file() and os.access(p, os.X_OK)] \
+            if d.is_dir() else []
+    if not bins and not a.run_cmd:
+        raise HpcError("nothing to check: give binaries, --install-dir with bin/, or --run CMD")
+    rep = L.verify(bins, stack, shlex.split(a.run_cmd) if a.run_cmd else None)
+    if a.out:
+        Path(a.out).write_text(json.dumps(rep, indent=2))
+    for path, r in {**rep["binaries"], **({"runtime": rep["runtime"]} if "runtime" in rep else {})}.items():
+        for t in r["tracked"]:
+            print(f"  {path}: {t['family']:6} {t['lib']} -> {t['path']}")
+        for pr in r["problems"]:
+            print(f"  PROBLEM {path}: {pr}")
+    print("link check:", "OK" if rep["ok"] else "FAILED")
+    return 0 if rep["ok"] else 1
+
+
 def cmd_hw(a):
     print(json.dumps(hw.detect(full=a.full), indent=2))
 
@@ -223,6 +245,14 @@ def build_parser() -> argparse.ArgumentParser:
     e = sub.add_parser("env", help="print shell exports equivalent to loading a stack module")
     e.add_argument("--stack", required=True)
     e.set_defaults(fn=cmd_env)
+
+    v = sub.add_parser("verify-links", help="check which BLAS/LAPACK/FFT/MPI libs binaries really use")
+    v.add_argument("--stack", required=True)
+    v.add_argument("binary", nargs="*")
+    v.add_argument("--install-dir", help="check every executable in <dir>/bin")
+    v.add_argument("--out", help="write JSON report")
+    v.add_argument("--run", dest="run_cmd", help="also run this command and record libs loaded at runtime")
+    v.set_defaults(fn=cmd_verify_links)
 
     h = sub.add_parser("hw", help="hardware facts").add_subparsers(dest="cmd", required=True)
     d = h.add_parser("detect", help="print CPU/NUMA/memory/governor facts as JSON")

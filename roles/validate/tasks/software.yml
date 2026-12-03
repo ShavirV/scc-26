@@ -1,0 +1,45 @@
+---
+- name: Compiler versions (system toolchains)
+  ansible.builtin.shell: |
+    set -o pipefail
+    /opt/rh/gcc-toolset-14/root/usr/bin/gcc --version | head -1
+    clang --version 2>/dev/null | head -1 || echo "clang: not installed"
+  register: validate_compilers
+  changed_when: false
+
+- name: GCC 14 is present (znver5 needs it)
+  ansible.builtin.assert:
+    that: "'14.' in validate_compilers.stdout"
+    quiet: true
+
+- name: Lmod works in a login shell
+  ansible.builtin.shell: bash -lc 'module --version 2>&1 | head -2'
+  register: validate_lmod
+  changed_when: false
+  failed_when: "'Lmod' not in validate_lmod.stdout"
+
+- name: Module tree is visible
+  ansible.builtin.shell: bash -lc 'module -t avail 2>&1'
+  register: validate_avail
+  changed_when: false
+
+- name: Every stack that reports as built has a loadable module with consistent environment
+  ansible.builtin.shell: |
+    set -o pipefail
+    for s in $(hpc sw stacks | awk '$3=="built"{print $1}'); do
+      bash -lc "module purge && module load stack/$s && echo \$HPC_STACK" | grep -qx "$s" || { echo "FAIL $s"; exit 1; }
+      echo "ok $s"
+    done
+  args: {executable: /bin/bash}
+  register: validate_stacks
+  changed_when: false
+
+- name: Installed stacks
+  ansible.builtin.debug:
+    msg: "{{ validate_stacks.stdout_lines | default(['none built yet']) }}"
+
+- name: Recipes and benchmark manifests are valid
+  ansible.builtin.command: "{{ item }}"
+  loop: ["hpc sw check", "hpc bench check"]
+  changed_when: false
+  run_once: true

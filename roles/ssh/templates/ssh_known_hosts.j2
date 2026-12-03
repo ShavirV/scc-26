@@ -1,0 +1,5 @@
+# {{ ansible_managed }}
+# Built from facts of the nodes in this play: run the ssh role without --limit so every node is included.
+{% for h in groups['hpc_nodes'] if hostvars[h].ansible_facts.ssh_host_key_ed25519_public is defined %}
+{{ h }},{{ h }}.{{ cluster_domain }},{{ hostvars[h].cluster_ip }} ssh-ed25519 {{ hostvars[h].ansible_facts.ssh_host_key_ed25519_public }}
+{% endfor %}

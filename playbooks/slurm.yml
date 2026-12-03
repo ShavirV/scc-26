@@ -1,0 +1,8 @@
+---
+# Munge + Slurm (needs users and NFS from infrastructure.yml).
+- name: Munge and Slurm
+  hosts: hpc_nodes
+  become: true
+  roles:
+    - {role: munge, tags: [munge]}
+    - {role: slurm, tags: [slurm]}

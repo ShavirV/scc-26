@@ -1,0 +1,2 @@
+---
+ssh_strict_host_keys: false             # true = refuse unknown/changed host keys (known_hosts is populated either way)

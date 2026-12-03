@@ -1,0 +1,7 @@
+---
+validate_users: "{{ cluster_users | map(attribute='name') | list }}"
+validate_slurm_test_cpus: 4
+validate_prometheus_url: "http://{{ cluster_ip | default('localhost') }}:{{ prometheus_port | default(9090) }}"
+validate_grafana_url: "http://{{ cluster_ip | default('localhost') }}:{{ grafana_port | default(3000) }}"
+validate_perf_stack: "{{ software_stacks | first }}"
+validate_perf_mpi_stack: ""             # an MPI stack that is already built, e.g. os-gcc14-ompi5-openblas

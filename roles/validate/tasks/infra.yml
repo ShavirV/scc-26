@@ -1,0 +1,62 @@
+---
+- name: Every node resolves every node name
+  ansible.builtin.command: "getent hosts {{ item }}"
+  loop: "{{ groups['hpc_nodes'] }}"
+  changed_when: false
+
+- name: Current UID/GID of each cluster user
+  ansible.builtin.command: "id -u {{ item }}"
+  register: validate_uids
+  loop: "{{ validate_users }}"
+  changed_when: false
+
+- name: UIDs match the inventory on this node
+  ansible.builtin.assert:
+    that: (item.stdout | int) == (cluster_users | selectattr('name', 'equalto', item.item) | map(attribute='uid') | first | int)
+    fail_msg: "{{ item.item }} has uid {{ item.stdout }} on {{ inventory_hostname }}, inventory says otherwise"
+    quiet: true
+  loop: "{{ validate_uids.results }}"
+  loop_control: {label: "{{ item.item }}"}
+
+- name: Home directory is the same NFS export on all nodes
+  ansible.builtin.command: "stat -f -c %T /home"
+  register: validate_home_fs
+  changed_when: false
+
+- name: Passwordless SSH from the head node as each user, to every node
+  ansible.builtin.command: >-
+    ssh -o BatchMode=yes -o ConnectTimeout=5 {{ item.1 }} hostname
+  become: true
+  become_user: "{{ item.0 }}"
+  register: validate_ssh
+  changed_when: false
+  failed_when: validate_ssh.stdout | trim != item.1
+  loop: "{{ validate_users | product(groups['hpc_nodes']) | list }}"
+  loop_control: {label: "{{ item.0 }} -> {{ item.1 }}"}
+  when: inventory_hostname in groups['head']
+
+- name: Time is synchronised
+  ansible.builtin.command: chronyc tracking
+  register: validate_chrony
+  changed_when: false
+  failed_when: "'Leap status' not in validate_chrony.stdout"
+
+- name: Report applied tuning (informational)
+  ansible.builtin.shell: |
+    echo "governor: $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null || echo n/a)"
+    echo "smt: $(cat /sys/devices/system/cpu/smt/control 2>/dev/null || echo n/a)"
+    echo "thp: $(cat /sys/kernel/mm/transparent_hugepage/enabled)"
+    echo "tuned: $(tuned-adm active 2>&1 | tail -1)"
+  register: validate_tuning
+  changed_when: false
+
+- name: Show tuning state
+  ansible.builtin.debug:
+    msg: "{{ validate_tuning.stdout_lines }}"
+
+- name: Applied tuning matches the inventory (SMT, THP, governor)
+  ansible.builtin.assert:
+    that:
+      - "'smt: ' ~ ('on' if tuning_smt | default('on') == 'on' else 'off') in validate_tuning.stdout or 'smt: n/a' in validate_tuning.stdout"
+      - "('[' ~ tuning_thp | default('always') ~ ']') in validate_tuning.stdout"
+    quiet: true

@@ -1,0 +1,37 @@
+---
+# Slow, needs built stacks: `ansible-playbook playbooks/validate.yml --tags perf`.
+- name: Smoke benchmarks on the head node (one run per host is enough)
+  when: inventory_hostname in groups['head']
+  become: true
+  become_user: "{{ validate_users | first }}"
+  environment: {HPC_ROOT: "{{ hpc_root }}"}
+  block:
+    - name: Build and run the DGEMM reference benchmark (also checks the linked BLAS)
+      ansible.builtin.shell: |
+        set -o pipefail
+        hpc bench build blas-dgemm --stack {{ validate_perf_stack }}
+        hpc bench run blas-dgemm --stack {{ validate_perf_stack }} --preset smoke --wait --tag validate
+        hpc bench compare blas-dgemm --preset smoke
+      args: {executable: /bin/bash}
+      register: validate_dgemm
+      changed_when: false
+      failed_when: "'INVALID' in validate_dgemm.stdout"
+
+    - name: STREAM-style memory bandwidth, one node
+      ansible.builtin.shell: |
+        set -o pipefail
+        hpc bench build mem-triad --stack {{ validate_perf_stack }}
+        hpc bench run mem-triad --stack {{ validate_perf_stack }} --preset single-node --wait --tag validate
+        hpc bench compare mem-triad
+      args: {executable: /bin/bash}
+      changed_when: false
+
+    - name: MPI latency/bandwidth between two nodes
+      ansible.builtin.shell: |
+        set -o pipefail
+        hpc bench build mpi-pingpong --stack {{ validate_perf_mpi_stack }}
+        hpc bench run mpi-pingpong --stack {{ validate_perf_mpi_stack }} --preset two-nodes --wait --tag validate
+        hpc bench compare mpi-pingpong
+      args: {executable: /bin/bash}
+      changed_when: false
+      when: validate_perf_mpi_stack | length > 0

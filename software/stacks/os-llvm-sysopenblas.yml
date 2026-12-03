@@ -1,0 +1,7 @@
+---
+name: os-llvm-sysopenblas
+class: open
+description: "Open source, single-node: distribution Clang + distribution OpenBLAS (compiler comparison vs GCC 14)"
+compiler: llvm@system
+profile: znver4
+libs: [openblas-system@system]

@@ -1,0 +1,13 @@
+---
+# Distribution LLVM/Clang (AppStream: clang, llvm, lld, libomp). C/C++/OpenMP only: Rocky 9 ships no flang.
+# UNVERIFIED on Rocky 9.5: confirm `clang --version` and that -march=znver5 is accepted (needs clang >= 19;
+# older clang falls back to znver4 -> edit profiles.yml or use AOCC, whose clang knows znver5).
+name: llvm
+kind: compiler
+family: llvm
+provides: [c, cxx, openmp]
+versions:
+  system:
+    system_prefix: /usr
+env:
+  setenv: {CC: clang, CXX: clang++}

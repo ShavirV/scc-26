@@ -1,0 +1,9 @@
+---
+# OS/CPU tuning only. Try one profile per run, e.g.
+#   ansible-playbook playbooks/tuning.yml -e tuning_smt=off -e tuning_thp=madvise
+#   ansible-playbook playbooks/tuning.yml -e @tuning-profiles/baseline.yml      # revert
+- name: Performance tuning
+  hosts: hpc_nodes
+  become: true
+  roles:
+    - {role: tuning, tags: [tuning]}

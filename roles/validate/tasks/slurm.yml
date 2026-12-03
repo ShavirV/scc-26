@@ -1,0 +1,59 @@
+---
+- name: Gather service states
+  ansible.builtin.service_facts:
+
+- name: Slurm daemons are running
+  ansible.builtin.assert:
+    that: ansible_facts.services[item ~ '.service'].state == 'running'
+    fail_msg: "{{ item }} is not running on {{ inventory_hostname }}"
+    quiet: true
+  loop: "{{ ['munge', 'slurmd'] + (['slurmctld'] if inventory_hostname in groups['head'] else []) }}"
+
+- name: Cluster-wide checks (run on the head node)
+  when: inventory_hostname in groups['head']
+  block:
+    - name: All nodes are idle or allocated (not down/drained)
+      ansible.builtin.command: sinfo -N -h -o "%N %t"
+      register: validate_sinfo
+      changed_when: false
+      failed_when: >-
+        (validate_sinfo.stdout_lines | length) != (groups['hpc_nodes'] | length)
+        or (validate_sinfo.stdout_lines | select('search', ' (down|drain|fail|unk|inval)') | list | length) > 0
+
+    - name: Registered CPUs/memory match the node definitions
+      ansible.builtin.command: "scontrol show node {{ item }} -o"
+      register: validate_scontrol
+      changed_when: false
+      loop: "{{ groups['hpc_nodes'] }}"
+      failed_when: >-
+        ('CPUTot=' ~ (hostvars[item].slurm_sockets * hostvars[item].slurm_cores_per_socket
+        * (2 if tuning_smt | default('on') == 'on' else 1))) not in validate_scontrol.stdout
+        or ('RealMemory=' ~ hostvars[item].slurm_real_memory_mb) not in validate_scontrol.stdout
+
+    - name: One task on every node
+      ansible.builtin.command: srun -N{{ groups['hpc_nodes'] | length }} --ntasks-per-node=1 hostname
+      become: true
+      become_user: "{{ validate_users | first }}"
+      register: validate_srun
+      changed_when: false
+      failed_when: (validate_srun.stdout_lines | unique | length) != (groups['hpc_nodes'] | length)
+
+    - name: Allocation honours --cpus-per-task and binds the task
+      ansible.builtin.command: >-
+        srun -N1 -n1 -c{{ validate_slurm_test_cpus }} --mem=1G bash -c 'nproc; grep Cpus_allowed_list /proc/self/status'
+      become: true
+      become_user: "{{ validate_users | first }}"
+      register: validate_alloc
+      changed_when: false
+      failed_when: validate_alloc.stdout_lines[0] | int != validate_slurm_test_cpus | int
+
+    - name: Batch job round-trip (sbatch --wait)
+      ansible.builtin.shell: |
+        set -o pipefail
+        out=$(mktemp /tmp/validate-XXXX.out)
+        sbatch --wait -N1 -n1 -t 2 -o "$out" --wrap 'echo hpc-validate-ok; hostname'
+        grep -q hpc-validate-ok "$out"; rc=$?; rm -f "$out"; exit $rc
+      args: {executable: /bin/bash}
+      become: true
+      become_user: "{{ validate_users | first }}"
+      changed_when: false

@@ -26,3 +26,20 @@ hpc_software_packages:
   - libevent-devel
   - python3-devel
   - rpm-build
+  # system LLVM toolchain (recipe: llvm) and distribution OpenBLAS (recipe: openblas-system)
+  - clang
+  - llvm
+  - lld
+  - libomp
+  - libomp-devel
+  - openblas-openmp
+  - openblas-devel
+  # debugging and profiling
+  - gdb
+  - valgrind
+  - strace
+  - ltrace
+  - sysstat
+  - kernel-tools
+  - python3-pip
+  - gcc-toolset-14-gdb

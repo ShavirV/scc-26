@@ -11,3 +11,9 @@
     src: ssh-hpc.conf.j2
     dest: /etc/ssh/ssh_config.d/50-hpc.conf
     mode: "0644"
+
+- name: Cluster host keys (ed25519) in the system-wide known_hosts, taken from gathered facts
+  ansible.builtin.template:
+    src: ssh_known_hosts.j2
+    dest: /etc/ssh/ssh_known_hosts
+    mode: "0644"

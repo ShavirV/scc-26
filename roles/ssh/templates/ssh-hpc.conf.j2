@@ -1,6 +1,11 @@
 # {{ ansible_managed }}
 Host {% for h in groups['hpc_nodes'] %}{{ h }} {{ h }}.{{ cluster_domain }} {% endfor %}
 
+    GlobalKnownHostsFile /etc/ssh/ssh_known_hosts
+{% if ssh_strict_host_keys | bool %}
+    StrictHostKeyChecking yes
+{% else %}
     StrictHostKeyChecking no
     UserKnownHostsFile /dev/null
     LogLevel ERROR
+{% endif %}

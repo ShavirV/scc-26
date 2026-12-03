@@ -113,3 +113,50 @@ def test_compare_ranks_and_excludes_invalid(tmp_path):
     assert "| b |" in big and "150" in big and "999" not in text
     assert any("N=1024" in row for row in lines)            # different args never share a row
     assert "1 invalid" in text
+
+
+# --------------------------------------------------------------------------- link verification
+def test_linkcheck_flags_leaked_system_blas():
+    from hpctools import linkcheck as L
+    st = S.load_stack("os-gcc14-openblas")
+    blas_root = next(b for b in st.builds if b.pkg.name == "openblas").prefix
+    good = {"libopenblas.so.0": f"{blas_root}/lib/libopenblas.so.0", "libm.so.6": "/lib64/libm.so.6"}
+    assert L.check(good, st)["ok"]
+    leaked = {"libopenblaso.so.0": "/usr/lib64/libopenblaso.so.0"}
+    res = L.check(leaked, st)
+    assert not res["ok"] and "outside" in res["problems"][0]
+    assert not L.check({"libmpi.so.40": "/usr/lib64/libmpi.so.40"}, st)["ok"]   # no MPI in this stack
+
+
+def test_linkcheck_system_stack_accepts_system_copy():
+    from hpctools import linkcheck as L
+    st = S.load_stack("os-gcc14-sysopenblas")
+    assert L.check({"libopenblaso.so.0": "/usr/lib64/libopenblaso.so.0"}, st)["ok"]
+
+
+def test_linkcheck_static_libs_parses_ldd(tmp_path):
+    import shutil
+
+    from hpctools import linkcheck as L
+    if shutil.which("ldd") is None:
+        pytest.skip("no ldd")
+    libs = L.static_libs(Path("/bin/ls"), {"PATH": "/usr/bin:/bin"})
+    assert any(k.startswith("libc.so") for k in libs)
+
+
+def test_failed_linkcheck_invalidates_result(tmp_path):
+    rdir = tmp_path / "work" / "results" / "blas-dgemm" / "s" / "smoke-1"
+    rdir.mkdir(parents=True)
+    (rdir / "meta.json").write_text(json.dumps({"benchmark": "blas-dgemm", "stack": "s", "preset": "smoke"}))
+    (rdir / "stdout.txt").write_text("GFLOPS=10.0\nMAX_REL_ERR=1e-12\nCHECK PASSED\n")
+    (rdir / "run.status").write_text("0")
+    (rdir / "validation.status").write_text("0")
+    (rdir / "linkcheck.status").write_text("1")
+    assert results.finalize(rdir)["valid"] is False
+    (rdir / "linkcheck.status").write_text("0")
+    assert results.finalize(rdir)["valid"] is True
+
+
+def test_new_validation_benchmarks_load():
+    for n in ("mem-triad", "mpi-pingpong"):
+        assert B.check_manifest(B.load_benchmark(n)) == []

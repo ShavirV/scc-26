@@ -43,11 +43,15 @@ def finalize(rdir: Path) -> dict:
     run_rc = _status(rdir / "run.status")
     val_rc = _status(rdir / "validation.status")
     validation = "skipped" if val_rc is None else ("passed" if val_rc == 0 else "failed")
+    link_rc = _status(rdir / "linkcheck.status")
+    linkcheck = "skipped" if link_rc is None else ("passed" if link_rc == 0 else "failed")
+    enforce = b.meta.get("link_check", {}).get("enforce", True)
     metrics = extract_metrics(b.meta, rdir)
     primary = next((m["name"] for m in b.meta.get("metrics", []) if m.get("primary")), None)
-    valid = run_rc == 0 and validation != "failed" and (primary is None or metrics.get(primary) is not None)
-    result = {**meta, "run_exit_code": run_rc, "validation": validation, "metrics": metrics,
-              "primary_metric": primary, "valid": valid,
+    valid = run_rc == 0 and validation != "failed" \
+        and not (linkcheck == "failed" and enforce) and (primary is None or metrics.get(primary) is not None)
+    result = {**meta, "run_exit_code": run_rc, "validation": validation,
+              "linkcheck": linkcheck, "metrics": metrics, "primary_metric": primary, "valid": valid,
               "slurm": {"job_id": os.environ.get("SLURM_JOB_ID"),
                         "nodelist": os.environ.get("SLURM_JOB_NODELIST")}}
     (rdir / "result.json").write_text(json.dumps(result, indent=2))

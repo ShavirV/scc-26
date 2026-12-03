@@ -1,0 +1,7 @@
+---
+name: os-gcc14-sysopenblas
+class: open
+description: "Open source, single-node: GCC 14 + distribution OpenBLAS + FFTW (baseline for the source build)"
+compiler: gcc@14
+profile: znver5
+libs: [openblas-system@system, fftw@3.3.10]

@@ -1,0 +1,19 @@
+---
+name: mpi-pingpong
+description: MPI point-to-point latency and bandwidth between two nodes (TCP over 10GbE here, no RDMA).
+needs: [c, mpi]
+class: any
+build: {script: build.sh}
+run:
+  script: run.sh
+  presets:
+    two-nodes:
+      nodes: 2
+      ntasks_per_node: 1
+      cpus_per_task: 1
+      time: "00:05:00"
+      env: {}
+validate: {script: validate.sh}
+metrics:
+  - {name: bandwidth_gbs, file: stdout.txt, regex: '^BANDWIDTH_GBS=([0-9.]+)', unit: GB/s, better: higher, primary: true}
+  - {name: latency_us, file: stdout.txt, regex: '^LATENCY_US=([0-9.]+)', unit: us, better: lower}

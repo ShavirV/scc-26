@@ -1,0 +1,16 @@
+---
+- name: Infrastructure checks
+  ansible.builtin.import_tasks: infra.yml
+  tags: [infra]
+- name: Software checks
+  ansible.builtin.import_tasks: software.yml
+  tags: [software]
+- name: Slurm checks
+  ansible.builtin.import_tasks: slurm.yml
+  tags: [slurm]
+- name: Monitoring checks
+  ansible.builtin.import_tasks: monitoring.yml
+  tags: [monitoring]
+- name: Performance smoke tests
+  ansible.builtin.import_tasks: perf.yml
+  tags: [perf, never]

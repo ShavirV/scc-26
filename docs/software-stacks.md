@@ -27,7 +27,8 @@ Recipes run with `bash -e -o pipefail`; logs go to `$HPC_ROOT/sw/.logs/`.
 
 Recipes shipped: `gcc` (gcc-toolset-14 from the OS), `openmpi`, `mpich`, `openblas`, `blis`, `fftw`, and the
 vendor-staged **unverified** `aocc` and `aocl` (see below). To add one, copy the closest recipe. Planned gaps, needed by
-nationals benchmarks: parallel `hdf5` (SPECFEM3D), `netcdf-c`/`netcdf-fortran` (WRF), `llvm`.
+nationals benchmarks: parallel `hdf5` (SPECFEM3D), `netcdf-c`/`netcdf-fortran` (WRF). Intel oneMKL is not packaged: add a
+`mkl` vendor recipe if a benchmark justifies testing it (it runs on AMD; compare, do not assume).
 
 ### Vendor archives (AOCC, AOCL)
 AMD downloads need a licence click-through. Download once, put the file in `$HPC_ROOT/cache/vendor/` with the name the
@@ -71,6 +72,20 @@ module load stack/S                   # interactive use (also: compiler/MPI/libr
 | `HPC_STACK`, `HPC_STACK_CLASS` | identity of the stack |
 
 Do not hard-code library names in a benchmark; use these. Add a new variable by setting it in the recipes that provide it.
+
+## Verifying what is really linked
+Environment variables only say what *should* be used. `hpc verify-links --stack S <binary...>` runs `ldd` under the
+stack environment; `--install-dir D` checks every executable in `D/bin`; `--run "cmd args"` also runs the command with
+`LD_DEBUG=libs` to catch `dlopen`ed plugins. BLAS/LAPACK/FFT/MPI libraries must resolve inside the prefix of the stack
+component providing that capability; a system copy shadowing the stack, a missing library, or a library with no
+providing component fails the check. `hpc bench run` does this automatically after every run (`linkcheck.json`) and marks
+the result INVALID on failure (`link_check: {enforce: false}` in `benchmark.yml` downgrades it; `enabled: false` skips it).
+Limits: a statically linked BLAS is invisible to `ldd`; `LD_DEBUG` only sees the process it launches (rank 0 under `mpirun`).
+
+## System packages as stack components
+`gcc`, `llvm` (Clang, C/C++ only) and `openblas-system` use `system_prefix:` recipes: nothing is built, `roles/hpc_software`
+installs the RPMs, and `hpc sw build` just registers the module. This is how the distribution OpenBLAS is compared with the
+source build (`os-gcc14-sysopenblas` vs `os-gcc14-openblas`) and distro Clang with GCC (`os-llvm-sysopenblas`).
 
 ## Zen 5 notes
 - Rocky 9.5's system GCC 11 does not know `-march=znver5`; `gcc-toolset-14` does, hence it is the baseline compiler.

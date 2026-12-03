@@ -1,0 +1,26 @@
+---
+name: mem-triad
+description: STREAM-triad style memory bandwidth (OpenMP); compares thread counts, placement and compilers.
+needs: [c, openmp]
+class: any
+build: {script: build.sh}
+run:
+  script: run.sh
+  presets:
+    smoke:
+      nodes: 1
+      ntasks_per_node: 1
+      cpus_per_task: 4
+      time: "00:05:00"
+      args: {N: 20000000, REPS: 3}
+      env: {OMP_NUM_THREADS: 4}
+    single-node:
+      nodes: 1
+      ntasks_per_node: 1
+      cpus_per_task: 16
+      time: "00:10:00"
+      args: {N: 400000000, REPS: 10}     # 3 arrays x 3.2 GB: far larger than any cache
+      env: {OMP_NUM_THREADS: 16, OMP_PROC_BIND: spread, OMP_PLACES: cores}
+validate: {script: validate.sh}
+metrics:
+  - {name: triad_gbs, file: stdout.txt, regex: '^TRIAD_GBS=([0-9.]+)', unit: GB/s, better: higher, primary: true}

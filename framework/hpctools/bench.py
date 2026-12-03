@@ -233,7 +233,12 @@ def job_script(b: Benchmark, stack: Stack, preset: str, rdir: Path, args: dict[s
     v = b.script("validate")
     if v is not None:
         lines += [f"bash {shlex.quote(str(v))} > validation.txt 2>&1", "echo $? > validation.status"]
-    lines += [f"{shlex.quote(str(REPO / 'bin' / 'hpc'))} bench finalize {shlex.quote(str(rdir))}"]
+    hpc_bin = shlex.quote(str(REPO / "bin" / "hpc"))
+    if b.meta.get("link_check", {}).get("enabled", True):
+        # Record which BLAS/LAPACK/FFT/MPI libraries the benchmark binaries really resolve.
+        lines += [f"{hpc_bin} verify-links --stack {stack.name} --install-dir \"$HPC_INSTALL_DIR\" "
+                  f"--out linkcheck.json > linkcheck.txt 2>&1", "echo $? > linkcheck.status"]
+    lines += [f"{hpc_bin} bench finalize {shlex.quote(str(rdir))}"]
     path = rdir / "job.sbatch"
     path.write_text("\n".join(lines) + "\n")
     return path

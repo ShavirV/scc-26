@@ -28,6 +28,30 @@
   loop_control: {label: "{{ item.key }}"}
   failed_when: false                    # e.g. htcp module may be absent; do not abort the run
 
+- name: Explicit huge pages
+  ansible.posix.sysctl:
+    name: vm.nr_hugepages
+    value: "{{ tuning_nr_hugepages }}"
+    sysctl_file: /etc/sysctl.d/90-hpc.conf
+    reload: true
+
+- name: Manage the irqbalance service
+  ansible.builtin.systemd_service:
+    name: irqbalance
+    state: "{{ 'started' if tuning_irqbalance | bool else 'stopped' }}"
+    enabled: "{{ tuning_irqbalance | bool }}"
+  failed_when: false
+
+- name: Pin NIC interrupts (only when tuning_nic_irq_cpus is set; undo by clearing it and rebooting)
+  ansible.builtin.shell: |
+    set -o pipefail
+    for irq in $(grep -w "{{ tuning_nic_irq_ifname }}" /proc/interrupts | awk -F: '{gsub(/ /,"",$1); print $1}'); do
+      echo "{{ tuning_nic_irq_cpus }}" > /proc/irq/$irq/smp_affinity_list
+    done
+  args: {executable: /bin/bash}
+  changed_when: true
+  when: tuning_nic_irq_cpus | length > 0 and tuning_nic_irq_ifname | length > 0
+
 - name: Resource limits
   community.general.pam_limits:
     domain: "*"

@@ -51,6 +51,7 @@ ansible-playbook playbooks/site.yml
 ansible-playbook playbooks/software.yml --tags build
 ```
 
+Playbooks per component: `users slurm tuning monitoring software build-software validate` (see [`docs/operations.md`](docs/operations.md)).
 Any component alone: `--tags slurm`, `--tags tuning --limit compute1`, `--tags grafana`, ...
 Tags: `base network chrony users ssh nfs tuning lmod munge slurm node_exporter prometheus grafana software build fetch`.
 Deployment details: [`docs/deployment.md`](docs/deployment.md).
@@ -65,6 +66,7 @@ hpc bench stacks blas-dgemm               # stacks able to run it
 hpc bench build blas-dgemm --all-stacks   # build against every compatible, installed stack
 hpc bench run   blas-dgemm --all-stacks --preset single-node
 hpc bench compare blas-dgemm              # ranking per stack, best valid run
+hpc verify-links --stack S <binary>       # which BLAS/MPI/FFT libs are really loaded
 ```
 
 ## Key ideas
@@ -80,7 +82,7 @@ hpc bench compare blas-dgemm              # ranking per stack, best valid run
 
 More: [`docs/architecture.md`](docs/architecture.md), [`docs/software-stacks.md`](docs/software-stacks.md),
 [`docs/benchmark-interface.md`](docs/benchmark-interface.md) (**read this to add a benchmark**),
-[`docs/extending.md`](docs/extending.md), [`docs/nationals-benchmarks.md`](docs/nationals-benchmarks.md).
+[`docs/extending.md`](docs/extending.md), [`docs/operations.md`](docs/operations.md), [`docs/status.md`](docs/status.md), [`docs/nationals-benchmarks.md`](docs/nationals-benchmarks.md).
 
 ## Development
 

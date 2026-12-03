@@ -1,0 +1,53 @@
+---
+- name: Node exporter answers on every node
+  ansible.builtin.uri:
+    url: "http://localhost:{{ node_exporter_port | default(9100) }}/metrics"
+    return_content: true
+  register: validate_ne
+  failed_when: "'node_cpu_seconds_total' not in validate_ne.content"
+
+- name: Head-node monitoring checks
+  when: inventory_hostname in groups['head']
+  block:
+    - name: Prometheus targets
+      ansible.builtin.uri:
+        url: "{{ validate_prometheus_url }}/api/v1/targets"
+        return_content: true
+      register: validate_targets
+      until: validate_targets.json.data.activeTargets | selectattr('health', 'equalto', 'down') | list | length == 0
+      retries: 6
+      delay: 5
+
+    - name: Metrics from every node are present
+      ansible.builtin.uri:
+        url: "{{ validate_prometheus_url }}/api/v1/query?query=count(node_uname_info)"
+        return_content: true
+      register: validate_count
+      failed_when: (validate_count.json.data.result[0].value[1] | int) != (groups['hpc_nodes'] | length)
+
+    - name: Grafana health
+      ansible.builtin.uri:
+        url: "{{ validate_grafana_url }}/api/health"
+        return_content: true
+      register: validate_gf
+      failed_when: validate_gf.json.database != 'ok'
+
+    - name: Dashboards are provisioned (anonymous admin, or admin credentials)
+      ansible.builtin.uri:
+        url: "{{ validate_grafana_url }}/api/search?type=dash-db"
+        return_content: true
+        user: "{{ omit if grafana_anonymous_admin | default(true) else 'admin' }}"
+        password: "{{ omit if grafana_anonymous_admin | default(true) else grafana_admin_password }}"
+        force_basic_auth: "{{ not (grafana_anonymous_admin | default(true)) }}"
+      register: validate_dash
+      failed_when: validate_dash.json | length < 1
+
+    - name: Dashboard data source reaches Prometheus (a panel query returns data)
+      ansible.builtin.uri:
+        url: "{{ validate_grafana_url }}/api/datasources/proxy/uid/prometheus/api/v1/query?query=up"
+        return_content: true
+        user: "{{ omit if grafana_anonymous_admin | default(true) else 'admin' }}"
+        password: "{{ omit if grafana_anonymous_admin | default(true) else grafana_admin_password }}"
+        force_basic_auth: "{{ not (grafana_anonymous_admin | default(true)) }}"
+      register: validate_ds
+      failed_when: validate_ds.json.data.result | length < 1

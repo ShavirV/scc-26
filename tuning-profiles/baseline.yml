@@ -1,0 +1,9 @@
+---
+# Revert to a conservative OS-default-like state (no SMT change, THP madvise, default tuned profile semantics).
+# Use: ansible-playbook playbooks/tuning.yml -e @tuning-profiles/baseline.yml   (reboot to drop kernel args)
+tuning_smt: "on"
+tuning_thp: madvise
+tuning_governor: schedutil
+tuning_kernel_args: []
+tuning_nr_hugepages: 0
+tuning_irqbalance: true

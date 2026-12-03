@@ -1,0 +1,9 @@
+---
+# Compile the software stacks listed in `software_stacks` (long). Prerequisites: playbooks/software.yml.
+#   ansible-playbook playbooks/build-software.yml -e '{"software_stacks": ["vendor-gcc14-ompi5-aocl"]}'
+- name: Fetch and build software stacks
+  hosts: head
+  become: true
+  roles:
+    - {role: hpc_software, tags: [software]}
+  tasks: []

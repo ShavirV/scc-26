@@ -1,0 +1,4 @@
+---
+# Experiment for bandwidth-bound codes (HPCG/WRF/llama.cpp): madvise THP, explicit hugepages off, irqbalance off.
+tuning_thp: madvise
+tuning_irqbalance: false
