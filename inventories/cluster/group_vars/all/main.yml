@@ -70,5 +70,7 @@ slurm_cluster_name: "{{ cluster_name }}"
 slurm_partition: compute
 
 # ---- Software stacks to build on `--tags build` (see software/stacks/) ----
+# Accept sources whose sha256 is not pinned yet (OpenMPI, FFTW). The build prints each hash: pin it in the recipe afterwards.
+hpc_software_trust_first_use: true
 software_stacks:
   - os-gcc14-openblas

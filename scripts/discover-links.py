@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Find which NIC is cabled to which node (full-mesh cluster, no switch) and what the uplink port is.
 
-Run on the HEAD node, as root or a sudo user, after OS install and with all DAC cables plugged in:
+Run on the HEAD node with sudo, after OS install; the compute nodes need passwordless sudo for the ssh user and with all DAC cables plugged in:
 
     python3 scripts/discover-links.py auto  [--inventory inventories/cluster] [--user deploy] [--apply]
     python3 scripts/discover-links.py ports                    # list NICs; --blink IFNAME flashes its LED 10 s
@@ -93,7 +93,7 @@ def ports_from(probes: dict[str, dict]) -> dict[str, dict[str, str]]:
 def ssh_probe(user: str, addr: str, iface: str, seconds: int) -> dict | None:
     target = f"{user}@{addr}%{iface}"
     cmd = ["ssh", "-o", "StrictHostKeyChecking=accept-new", "-o", "UserKnownHostsFile=/dev/null", target,
-           f"sudo python3 - probe --seconds {seconds}"]
+           f"sudo -n python3 - probe --seconds {seconds}"]
     print(f"-> {target} (password prompt may follow)")
     r = subprocess.run(cmd, input=Path(__file__).read_text(), capture_output=False, stdout=subprocess.PIPE, text=True)
     try:
@@ -178,7 +178,7 @@ def apply_bootstrap(a: argparse.Namespace, probes: dict, ports: dict) -> None:
                 f"802-3-ethernet.mtu {mtu} && nmcli connection up {con}")
         print(f"applying head-link address {ip}/30 on {peer}:{iface}")
         subprocess.run(["ssh", "-t", "-o", "StrictHostKeyChecking=accept-new", "-o", "UserKnownHostsFile=/dev/null",
-                        f"{a.user}@{ll}%{ports[head][peer]}", f"sudo sh -c {shlex.quote(cmds)}"])
+                        f"{a.user}@{ll}%{ports[head][peer]}", f"sudo -n sh -c {shlex.quote(cmds)}"])
 
 
 if __name__ == "__main__":
