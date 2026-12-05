@@ -42,4 +42,3 @@ hpc_software_packages:
   - sysstat
   - kernel-tools
   - python3-pip
-  - gcc-toolset-14-gdb

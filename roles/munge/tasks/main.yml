@@ -4,9 +4,14 @@
     name: [munge, munge-libs, munge-devel]
     state: present
 
-- name: Create the munge key once, on the head node
-  ansible.builtin.command: /usr/sbin/mungekey --create
-  args: {creates: /etc/munge/munge.key}
+- name: Create the munge key once, on the head node (1 KiB random, no mungekey binary needed)
+  ansible.builtin.shell: |
+    set -e
+    umask 077
+    dd if=/dev/urandom of=/etc/munge/munge.key bs=1 count=1024 status=none
+    chown munge:munge /etc/munge/munge.key
+    chmod 0400 /etc/munge/munge.key
+  args: {creates: /etc/munge/munge.key, executable: /bin/bash}
   when: inventory_hostname in groups['head']
 
 - name: Read the key from the head node

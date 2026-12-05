@@ -1,9 +1,15 @@
 # {{ ansible_managed }}
 export HPC_ROOT={{ hpc_root }}
 case ":$PATH:" in *":/usr/local/bin:"*) ;; *) export PATH=/usr/local/bin:$PATH ;; esac
-if [ -r /etc/profile.d/z00_lmod.sh ] && ! type module >/dev/null 2>&1; then
-    . /etc/profile.d/z00_lmod.sh
-fi
+# Always load Lmod's init, even if environment-modules already defined `module` (its modules.sh sorts before z01).
+# EPEL's Lmod does not always ship /etc/profile.d/z00_lmod.sh, so fall back to the init scripts inside the package.
+for _hpc_lmod_init in /etc/profile.d/z00_lmod.sh /usr/share/lmod/lmod/init/profile /usr/share/lmod/lmod/init/bash; do
+    if [ -r "$_hpc_lmod_init" ]; then
+        . "$_hpc_lmod_init"
+        break
+    fi
+done
+unset _hpc_lmod_init
 if type module >/dev/null 2>&1; then
     module use "{{ hpc_root }}/modulefiles"
 fi

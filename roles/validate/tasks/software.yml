@@ -16,7 +16,7 @@
   ansible.builtin.shell: bash -lc 'module --version 2>&1 | head -2'
   register: validate_lmod
   changed_when: false
-  failed_when: "'Lmod' not in validate_lmod.stdout"
+  failed_when: "'Lmod' not in validate_lmod.stdout and 'based on Lua' not in validate_lmod.stdout"
 
 - name: Module tree is visible
   ansible.builtin.shell: bash -lc 'module -t avail 2>&1'

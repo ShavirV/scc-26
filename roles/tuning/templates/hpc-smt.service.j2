@@ -5,6 +5,8 @@ Description=Set SMT state ({{ tuning_smt }})
 [Service]
 Type=oneshot
 RemainAfterExit=yes
+# Skip cleanly (exit 1 = condition false, not a failure) where the kernel has no SMT control, e.g. in VMs.
+ExecCondition=/bin/sh -c '! grep -qx notsupported /sys/devices/system/cpu/smt/control'
 ExecStart=/bin/sh -c 'echo {{ tuning_smt }} > /sys/devices/system/cpu/smt/control'
 
 [Install]
