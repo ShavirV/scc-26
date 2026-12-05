@@ -1,17 +1,20 @@
 # Storage layout
 
-Facts used: BOM lists 2 x 300 GB per node (type not confirmed: HDD vs SSD matters, check `lsblk -d -o NAME,ROTA,SIZE,MODEL`;
-ROTA=1 is a spinning disk). Nationals workloads are mostly CPU/memory bound, so storage should be simple and safe.
+Facts (final BOM): every node has 2 x 300 GB 10K SAS HDD behind an HPE MR408i-o Gen11 RAID controller with 4 GB cache and a battery.
+There are no SSDs/NVMe. Nationals workloads are mostly CPU/memory bound, so storage should be simple. HDDs matter for source builds,
+compiler output and application input data, not for DGEMM or STREAM.
 
-**Default recommendation (nothing destructive, easy to undo):**
-- Disk 1: the OS (installer defaults, XFS). The head also holds `/home` and `/opt/hpc` (NFS-exported to the compute nodes over the mesh).
-- Disk 2 on every node: whole-disk XFS mounted at `/scratch` for job I/O (`roles/scratch`, `scratch_devices: [/dev/sdb]`). Isolating job I/O
-  from the OS disk avoids interference and keeps job data off NFS. Slurm's `TmpFS` points at it.
-- "Fastest": striping disk 1's spare space with disk 2 (RAID0) needs custom partitioning of the OS disk and gives up redundancy for a
-  gain only I/O-heavy workloads would see. For a 5-day event, reinstall is cheap, but hand-made partitioning on Sunday costs time.
-  If a benchmark proves I/O-bound, RAID0 two *spare* disks with `scratch_devices: [/dev/sdb, /dev/sdc]` (mdadm, 512 KiB chunk).
-- If the node has an HPE hardware RAID controller (Smart Array), disks may appear as one logical drive: configure the logical drives in
-  the controller (RAID0 for scratch) before installing; the OS then sees them as normal disks.
+**Decision: one RAID0 virtual drive over both disks, created in the controller, with the OS and all data on it.**
+- RAID0 doubles sequential throughput and IOPS compared with one 10K disk. The battery-backed 4 GB cache (write-back) hides most HDD latency.
+- Cost: one disk failure destroys the node. For a 5-day event a reinstall takes about 30 minutes and the configuration is in Git, so this is
+  acceptable. If the team prefers safety, create RAID1 instead (about 279 GiB, same read speed, slower writes). Do not mix: all three nodes the same.
+- Why not keep a second disk for `/scratch`: two HDDs are better striped than split. The OS is not I/O heavy. Job scratch can be a directory
+  on the same file system; `roles/scratch` stays unused unless extra disks appear.
+- Settings in the controller (System Utilities, MR408i-o menu): RAID0, both drives, strip size 256 KiB, write policy Write Back (battery
+  present), read policy Read Ahead, fast initialisation. Names can differ by firmware version; see `docs/sunday-guide.md`, section 3.5.
+- Linux then sees one disk (about 558 GiB). Install with the installer's automatic partitioning (XFS).
+- The head holds `/home` and `/opt/hpc` (NFS-exported to the compute nodes over the mesh cables). 10G links are faster than the HDD array,
+  so NFS is limited by the head's disks: keep large inputs on the compute nodes' own disks if a benchmark reads them repeatedly (copy first).
 
-The role refuses to run without `scratch_confirm_wipe: true` and refuses disks that hold a mounted filesystem. It is not part of any
-default host_vars: nothing is wiped until you set the variables per node after looking at `lsblk` on the real hardware.
+`roles/scratch` (optional, destructive): only acts on `scratch_devices` listed per host and only with `scratch_confirm_wipe: true`; it refuses
+disks that hold a mounted filesystem. Leave it unset for this hardware.

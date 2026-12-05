@@ -14,6 +14,13 @@ run:
       time: "00:05:00"
       args: {N: 20000000, REPS: 3}
       env: {OMP_NUM_THREADS: 4}
+    tiny:                 # for 2-vCPU test VMs only
+      nodes: 1
+      ntasks_per_node: 1
+      cpus_per_task: 2
+      time: "00:05:00"
+      args: {N: 10000000, REPS: 3}
+      env: {OMP_NUM_THREADS: 2}
     single-node:
       nodes: 1
       ntasks_per_node: 1

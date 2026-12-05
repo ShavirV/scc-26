@@ -78,3 +78,5 @@ validate_slurm_test_cpus: 2
 validate_perf_stack: vm-gcc14-openblas
 validate_perf_mpi_stack: ""             # set to vm-gcc14-mpich-openblas after building it
 tuning_governor: performance            # VMs have no cpufreq; tuned logs a warning, harmless
+validate_perf_preset: tiny
+validate_perf_mem_preset: tiny

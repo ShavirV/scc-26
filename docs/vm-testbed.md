@@ -1,5 +1,7 @@
 # VirtualBox test bed
 
+> On Linux (Arch/CachyOS, Ubuntu, Fedora) prefer KVM/libvirt: see `docs/dry-run-cachyos.md`. This page is for VirtualBox (Windows, macOS Intel).
+
 Goal: rehearse the whole deployment on throw-away VMs that copy the real cluster's *shape*: full-mesh network without a switch,
 head NAT uplink, Rocky 9.5, Slurm, NFS, Lmod, monitoring, builds. A VM tells you nothing about Zen 5 performance, `znver5`,
 SMT/governor effects or 10G speed. Those stay unverified until the hardware arrives.
@@ -39,17 +41,17 @@ Result: `scc-head` (NAT + internal nets `scc-p1`, `scc-p2`), `scc-compute1` (`sc
 that is the three-cable mesh. NAT port forwards on the head: SSH 2222, Grafana 3000, Prometheus 9090. Compute VMs have no internet adapter.
 
 ## 3. Install Rocky 9.5 in each VM
-Installer: **Installation Destination** automatic; **Software Selection** Minimal Install; **Root** set a password; **User** `vmadmin`
+Installer: **Installation Destination** automatic; **Software Selection** Minimal Install; **Root** set a password; **User** `deploy`
 (tick *Make this user administrator*); **Network & Host Name**: hostname `headnode` / `compute1` / `compute2`, leave network defaults
 (the head's NAT adapter gets DHCP; compute nodes need no address, the discovery script assigns it). Reboot, eject the ISO.
-Then on each VM: `echo 'vmadmin ALL=(ALL) NOPASSWD:ALL' | sudo tee /etc/sudoers.d/vmadmin` and `ip -br link` (expect `enp0s3` first;
+Then on each VM: `echo 'deploy ALL=(ALL) NOPASSWD:ALL' | sudo tee /etc/sudoers.d/deploy` and `ip -br link` (expect `enp0s3` first;
 `enp0s8`, `enp0s9` on the head). Take a **snapshot of all VMs** now ("clean-os").
 
 ## 4. Put the repo on the head and install Ansible
 ```bash
 # from the laptop (Windows PowerShell shown; use `git clone` on the head if the repo is on a Git host)
-scp -P 2222 hpc-cluster.zip vmadmin@127.0.0.1:
-ssh -p 2222 vmadmin@127.0.0.1
+scp -P 2222 hpc-cluster.zip deploy@127.0.0.1:
+ssh -p 2222 deploy@127.0.0.1
 # on the head
 sudo dnf install -y git unzip python3-pip
 unzip hpc-cluster.zip && cd hpc-cluster
@@ -62,14 +64,14 @@ export ANSIBLE_INVENTORY=inventories/vm-test/hosts.yml        # Single: inventor
 
 ## 5. Bring up the mesh (this is the real procedure, rehearsed)
 ```bash
-python3 scripts/discover-links.py auto --user vmadmin --apply   # expect: head<->compute ports found, compute nodes get head-link IPs
+python3 scripts/discover-links.py auto --user deploy --apply   # expect: head<->compute ports found, compute nodes get head-link IPs
 ```
-It should print `network_mesh_ports` matching `inventories/vm-test/host_vars/*.yml` (VirtualBox NIC names are predictable, so these
-are already filled in; a mismatch means a cabling/NIC-order mistake in step 2). Then:
+It prints `network_mesh_ports` for every VM. Paste them into `inventories/vm-test/host_vars/<vm>.yml` in place of the `REPLACE_...` values
+(and `network_wan_ifname` on the head). Check with `grep -rn REPLACE inventories/vm-test` (no output). Then:
 ```bash
-ssh-copy-id vmadmin@10.77.1.2; ssh-copy-id vmadmin@10.77.2.2
+ssh-copy-id deploy@10.77.1.2; ssh-copy-id deploy@10.77.2.2
 ansible-playbook playbooks/infrastructure.yml --tags network
-ssh vmadmin@10.77.1.2 'ping -c2 1.1.1.1; ip route get 10.77.0.3'    # internet via head NAT; route to compute2 via the direct cable
+ssh deploy@10.77.1.2 'ping -c2 1.1.1.1; ip route get 10.77.0.3'    # internet via head NAT; route to compute2 via the direct cable
 ansible-playbook playbooks/validate.yml --tags infra
 ```
 Failover test: in VirtualBox disconnect compute1's adapter 2 (Devices -> Network -> uncheck *Cable Connected*) and ping compute2 from compute1:
@@ -97,4 +99,4 @@ Roll back with the snapshot and run `site.yml` once to test a from-scratch rebui
 Expect failures: the roles have never run on Rocky. Send the failing task name and `-vv` text. Likely suspects: package names, Slurm
 RPM build dependencies, 9.5 repo resolution (`dnf makecache` task), Grafana/Prometheus downloads, nmcli route/dummy options, the
 discovery script on VirtualBox NICs. **VM-only differences** (not for the real inventory): MTU 1500, 2 cores, no SMT, no cpufreq,
-`native` compile profile, trust-first-use, `vmadmin` user.
+`native` compile profile, trust-first-use, `deploy` user.

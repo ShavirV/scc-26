@@ -28,11 +28,11 @@ Read this guide from top to bottom. Do not skip steps. Do not change the order.
 | **Repo** | This repository (`hpc-cluster`). |
 
 ### 0.3 What to bring
-- [ ] Three DAC cables for the mesh. Put a label on each: `A` (head to compute 1), `B` (head to compute 2), `C` (compute 1 to compute 2).
-- [ ] The uplink cable. The venue can need a transceiver if the uplink is SFP+.
-- [ ] One Ethernet cable for your laptop (for iLO).
+- [ ] Three DAC cables (1 m) for the mesh. The BOM has four. Put a label on each: `A` (head to compute 1), `B` (head to compute 2), `C` (compute 1 to compute 2). The cables are short: put the three servers next to each other.
+- [ ] The uplink cable (RJ45 Ethernet). The head has a 4-port 1 Gb BASE-T card for it.
+- [ ] Two RJ45 Ethernet cables for your laptop (one for the venue network, one for iLO). A USB Ethernet adapter helps.
 - [ ] A monitor, a video adapter (the servers have VGA at the rear), and a USB keyboard.
-- [ ] A USB stick with the Rocky Linux **9.5 minimal ISO**, written to the stick as a bootable disk (Windows: Rufus, DD mode. macOS/Linux: `sudo dd if=Rocky-9.5-x86_64-minimal.iso of=/dev/<stick> bs=4M status=progress`). Use 9.5. Do not use a newer version.
+- [ ] The Rocky Linux **9.5 minimal ISO** on your laptop (iLO can mount it for you, see 2.6). A USB stick with the ISO is the backup. Write it as a bootable disk (Windows: Rufus, DD mode. macOS/Linux: `sudo dd if=Rocky-9.5-x86_64-minimal.iso of=/dev/<stick> bs=4M status=progress`). Use 9.5. Do not use a newer version.
 - [ ] The repo on your laptop (as a Git clone or as `hpc-cluster.zip`).
 - [ ] Your SSH public key and the public keys of the team (see 0.4).
 - [ ] The venue network facts: Does it give addresses automatically (DHCP)? Does it need a fixed address? Is there a proxy or a login page? Ask the venue staff.
@@ -62,13 +62,14 @@ Do this on each laptop, if you have no key.
 ### 1.1 Cable the mesh
 **Do:**
 1. Put the nodes in the rack. Connect power.
-2. Connect cable `A` between head and compute 1. Use any SFP+ port on each node.
-3. Connect cable `B` between head and compute 2. Use the other SFP+ port on the head.
-4. Connect cable `C` between compute 1 and compute 2. Use the other SFP+ port on each compute node.
-5. Connect the uplink cable to the head. Use the uplink port (Ethernet or the third SFP+ port).
-6. Do not connect the iLO ports yet.
+2. Find the 10 Gb SFP+ ports. The head has 2 on its 10Gb 2-port SFP+ card. Each compute node has 2 on its OCP card.
+3. Connect cable `A` between the head and compute 1. Use one SFP+ port on each node.
+4. Connect cable `B` between the head and compute 2. Use the other SFP+ port on the head.
+5. Connect cable `C` between compute 1 and compute 2. Use the other SFP+ port on each compute node.
+6. Connect the uplink cable to the head. Use port 1 of the 4-port 1 Gb BASE-T card.
+7. Do not connect the iLO ports yet.
 
-**Check:** Every node has 2 mesh cables. The head has 2 mesh cables and the uplink. The cable labels match the list above.
+**Check:** Every node has 2 mesh cables (both SFP+ ports used). The head also has the uplink. The compute nodes have no other cable. The cable labels match the list above.
 
 **If the check fails:** Do not guess. Count the ports on each node. Ask the team lead.
 
@@ -79,7 +80,7 @@ Do this on each laptop, if you have no key.
 
 ## 2. Set up iLO (optional but useful)
 
-iLO gives you remote power control and a remote console. You can skip iLO. You can do every step in this guide with a monitor and keyboard. If you skip iLO, go to section 3.
+iLO gives you remote power control, a remote console and virtual media (it can mount the ISO from your laptop). The BOM includes an iLO Advanced license for every node, so all three functions work. You can skip iLO. You can do every step in this guide with a monitor and keyboard. If you skip iLO, go to section 3.
 
 **Note:** The screens below are for HPE iLO 6 on Gen11 servers. Names can differ on your firmware. Use the closest name.
 
@@ -122,7 +123,14 @@ iLO gives you remote power control and a remote console. You can skip iLO. You c
 
 **Check:** You see the screen of the node. You can type in it.
 
-**If the check fails:** A message can say you need a license. Use the monitor and keyboard.
+**If the check fails:** A message can say you need a license. Open **Administration** → **Licensing** and check that iLO Advanced is active. If it is not, use the monitor and keyboard.
+
+### 2.6 Mount the Rocky ISO (replaces the USB stick)
+**Do:** In the remote console, open **Virtual Media** (or the CD/DVD menu). Choose **Local ISO file** (or **Virtual Media URL**). Select the Rocky 9.5 ISO on your laptop.
+
+**Check:** The iLO page shows the ISO as connected. In section 4.1 the boot menu (`F11`) lists the iLO virtual drive.
+
+**Note:** The ISO is 1.9 GB. A 1 Gb link is enough. Keep the browser tab open during the install.
 
 ---
 
@@ -140,10 +148,12 @@ All three nodes must have identical BIOS settings. Do the same on every node.
 
 **Check:**
 - The processor is the EPYC model you expect (for example EPYC 9135).
-- The memory size matches the number of DIMMs you installed.
+- The memory size matches the BOM: head 64 GB (2 DIMMs), each compute node 128 GB (4 DIMMs).
 - Write the CPU model, the memory size and the memory speed on the fill-in sheet.
 
 **If the check fails:** If the memory is smaller than expected, power off, and push the DIMMs in again.
+
+**Note:** Only 2 or 4 of the 12 memory channels have a DIMM. Memory speed is limited. Use NPS = one memory domain per socket. Do not change it before you measure.
 
 ### 3.3 Set the performance options
 **Do:** Set these options. Use `F10` to save at the end.
@@ -163,7 +173,24 @@ All three nodes must have identical BIOS settings. Do the same on every node.
 **Check:** Open each option again. Each value is as in the table.
 
 ### 3.4 Set the boot order
-**Do:** Put the USB stick before the hard disks. Then save and exit.
+**Do:** Put the USB stick and the iLO virtual drive before the hard disks. Then save and exit.
+
+### 3.5 Make one RAID drive from the two disks (all three nodes the same)
+Each node has two 300 GB disks behind an HPE MR408i-o RAID controller. Linux sees no disk until you make a virtual drive. See `docs/storage.md` for the reason.
+
+**Do:**
+1. Start the node. Press `F9`. Open **System Utilities** → **System Configuration**.
+2. Open the entry for the storage controller (**HPE MR408i-o Gen11**). Open **Main Menu** → **Configuration Management** → **Create Virtual Drive**.
+3. Set **Select RAID Level** to **RAID0**.
+4. Select **Select Drives**. Select both disks. Apply.
+5. Open the advanced options. Set **Strip Size** to **256 KiB**, **Default Write Policy** to **Write Back**, and **Default Read Policy** to **Read Ahead**.
+6. Choose **Create Virtual Drive**. Confirm. Choose **Fast Initialization** if the menu asks.
+
+**Check:** **Virtual Drive Management** shows one virtual drive of about 550 GiB, state **Optimal**.
+
+**If the check fails:** If a disk is not listed, the controller can be in another mode or the cable is loose. Do not continue. Ask the team lead.
+
+**Note:** RAID0 has no protection. If one disk fails, the node must be installed again. Use RAID1 only if the team decides so. Use the same RAID level on all three nodes.
 
 ---
 
@@ -173,8 +200,8 @@ Install the **head first**. Then compute 1. Then compute 2.
 
 ### 4.1 Start the installer
 **Do:**
-1. Put the USB stick in the node. Restart the node. Press `F11` at the HPE logo for the boot menu.
-2. Choose the USB stick. Choose **Install Rocky Linux 9.5**.
+1. Mount the ISO (section 2.6) or put the USB stick in the node. Restart the node. Press `F11` at the HPE logo for the boot menu.
+2. Choose the iLO virtual drive or the USB stick. Choose **Install Rocky Linux 9.5**.
 
 **Check:** The installer asks for a language.
 
@@ -184,7 +211,7 @@ Install the **head first**. Then compute 1. Then compute 2.
 |---|---|
 | Language, keyboard, time zone | Your choice. |
 | **Software Selection** | **Minimal Install** |
-| **Installation Destination** | Select **only the first disk**. Do not select the second disk. Storage configuration: **Automatic**. |
+| **Installation Destination** | Select the one virtual drive (about 550 GiB). Storage configuration: **Automatic**. |
 | **Root password** | Set a password. Do not enable root SSH login. |
 | **User creation** | User name `deploy`. Tick **Make this user administrator**. Set a password. |
 | **Network & Host Name** (head) | Host name `headnode`. Switch **on** the port that has the uplink. See 4.3. |
@@ -197,7 +224,7 @@ Press **Begin Installation**. Wait. Press **Reboot System**. Remove the USB stic
 ### 4.3 Find the uplink port in the installer (head only)
 **Do:** In **Network & Host Name**, look at the ports. The port with the uplink cable shows **Connected**. Switch it on.
 
-**Check:** The port shows an IP address from the venue (DHCP).
+**Check:** The port shows an IP address from the venue (DHCP). The uplink port is a 1 Gb BASE-T port (the Linux driver is `tg3`).
 
 **If the venue gives no address:** Use fixed values from the venue staff. Click **Configure** → **IPv4 Settings** → **Manual**. Enter address, mask, gateway and DNS.
 
@@ -261,23 +288,28 @@ ssh deploy@<HEAD_IP>
 **If the check fails:** The laptop cannot reach the head. Ask the venue about the rules. Or use the head console.
 
 ### 5.2 Get the repo on the head
-**Do (option A, Git):**
+The repo is private. Use option A (nothing to set up). Options B and C are alternatives.
+
+**Do (option A, copy from your laptop):** Type on the laptop, in the folder of the repo:
+```bash
+tar czf - --exclude=.git --exclude=.ansible . | ssh deploy@<HEAD_IP> 'mkdir -p hpc-cluster && tar xzf - -C hpc-cluster'
+```
+Then on the head:
+```bash
+cd ~/hpc-cluster
+```
+This keeps the file permissions. It needs no `git` and no GitHub login.
+
+**Do (option B, make the repo public for the day):** Make the repo public in GitHub. Then on the head:
 ```bash
 sudo dnf install -y git
 git clone <REPO_URL> hpc-cluster
 cd hpc-cluster
 ```
-**Do (option B, ZIP):** Type on the laptop (a new terminal):
-```bash
-scp hpc-cluster.zip deploy@<HEAD_IP>:
-```
-Then on the head:
-```bash
-sudo dnf install -y unzip
-unzip hpc-cluster.zip
-cd hpc-cluster
-chmod +x bin/hpc scripts/*.py benchmarks/*/*.sh slurm-templates/*.sbatch
-```
+Make the repo private again after the clone. Check that no secret is in the repo first.
+
+**Do (option C, ZIP):** `scp hpc-cluster.zip deploy@<HEAD_IP>:` then on the head `sudo dnf install -y unzip && unzip hpc-cluster.zip && cd hpc-cluster && chmod +x bin/hpc scripts/*.py benchmarks/*/*.sh slurm-templates/*.sbatch`.
+
 **Check:** `ls` shows `playbooks`, `roles`, `scripts`, `inventories`.
 
 **If the check fails:** If `dnf` says it cannot download packages, read section 16, row "dnf cannot download".
@@ -317,7 +349,7 @@ This step replaces all `REPLACE_...` values for the network.
 cd ~/hpc-cluster
 sudo python3 scripts/discover-links.py ports
 ```
-**Check:** The output lists the physical ports with a MAC address, a driver, `link=up` or `link=down`, and a speed. The head must show `link=up` on 3 ports (2 mesh cables and the uplink).
+**Check:** The output lists the physical ports with a MAC address, a driver, `link=up` or `link=down`, and a speed. The head must show `link=up` on 3 ports (2 mesh cables and the uplink). The two mesh ports use the driver `bnxt_en` (10 Gb). The uplink port uses the driver `tg3` (1 Gb). Each compute node shows `link=up` on 2 ports, both `bnxt_en`.
 
 **If the check fails:**
 - Fewer ports with `link=up`: a cable is loose, or in the wrong socket. Push the cable in. Run the command again.
@@ -435,7 +467,7 @@ ansible-playbook playbooks/validate.yml --tags infra
 ansible hpc_nodes -b -m shell -a "lscpu | grep -E 'Model name|^Socket|Core|Thread|NUMA node\(s\)'; free -m | sed -n 2p; lsblk -d -o NAME,SIZE,ROTA,MODEL"
 ```
 
-**Check:** For each node, you see: the CPU model, `Socket(s): 1`, `Core(s) per socket`, `Thread(s) per core: 2`, the memory total in MB, and 2 disks.
+**Check:** For each node, you see: the CPU model, `Socket(s): 1`, `Core(s) per socket`, `Thread(s) per core: 2`, the memory total in MB, and 1 disk (the RAID drive, about 558 GiB).
 
 Write the numbers on the fill-in sheet.
 
@@ -462,17 +494,8 @@ Add one more user per team member if you want separate accounts (see `docs/opera
 
 **Check:** `grep -c ssh-ed25519 inventories/cluster/group_vars/all/main.yml` shows a number of 1 or more.
 
-### 8.4 Set the scratch disk (optional)
-The second disk of each node can be used for job data. This **erases** the disk.
-
-**Do:** Only if `lsblk` shows a second disk that is **not** the system disk. In each `host_vars/<node>.yml` add (use the disk name from `lsblk`, for example `/dev/sdb`):
-```yaml
-scratch_devices: [/dev/sdb]
-scratch_confirm_wipe: true
-```
-**Check:** The disk you named has no partitions and no mount point in `lsblk`.
-
-**If you are not sure:** Do not add these lines. Read `docs/storage.md`.
+### 8.4 Scratch disk
+Do nothing. The two disks are one RAID drive (section 3.5). There is no spare disk. Do not add `scratch_devices` to any host file.
 
 ---
 
@@ -762,3 +785,16 @@ ansible-playbook playbooks/validate.yml                  # check everything
 sinfo ; squeue                                           # Slurm status
 hpc sw stacks ; hpc bench compare <name>                 # software and results
 ```
+
+## 19. Appendix A: iLO of all nodes through the head (optional)
+The head has four 1 Gb BASE-T ports. One is the uplink. Three are free. The iLO port of each node is also 1 Gb BASE-T. You can reach all iLO pages from the head without a switch.
+
+**Do:**
+1. Connect one RJ45 cable from head port 2 to the iLO port of the head. Connect port 3 to the iLO port of compute 1. Connect port 4 to the iLO port of compute 2.
+2. Set a different iLO address in each node (section 2.2): head `192.168.101.2`, compute 1 `192.168.102.2`, compute 2 `192.168.103.2`. The mask is `255.255.255.0`.
+3. On the head, find the three free ports with `ip -br link` (driver `tg3`, not the uplink). Give each one an address: `sudo nmcli connection add type ethernet ifname <PORT> con-name ilo-<N> ipv4.method manual ipv4.addresses 192.168.10<N>.1/24` and `sudo nmcli connection up ilo-<N>`. Use `<N>` = 1 for the head iLO, 2 for compute 1, 3 for compute 2. Match the first digit-group to the iLO addresses above.
+4. On the laptop: `ssh -L 8443:192.168.102.2:443 deploy@<HEAD_IP>`. Open `https://localhost:8443` for compute 1.
+
+**Check:** `ping -c 2 192.168.102.2` on the head answers. The iLO login page opens on the laptop.
+
+**Note:** Do not put these ports into `network_mesh_links`. The cluster software ignores them.

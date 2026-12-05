@@ -5,3 +5,5 @@ validate_prometheus_url: "http://{{ cluster_ip | default('localhost') }}:{{ prom
 validate_grafana_url: "http://{{ cluster_ip | default('localhost') }}:{{ grafana_port | default(3000) }}"
 validate_perf_stack: "{{ software_stacks | first }}"
 validate_perf_mpi_stack: ""             # an MPI stack that is already built, e.g. os-gcc14-ompi5-openblas
+validate_perf_preset: smoke               # presets used by `validate.yml --tags perf`; the test VMs use `tiny`
+validate_perf_mem_preset: single-node

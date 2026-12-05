@@ -32,6 +32,13 @@ run:
       time: "00:05:00"
       args: {N: 1024, REPS: 3}
       env: {OMP_NUM_THREADS: 4, OPENBLAS_NUM_THREADS: 4, BLIS_NUM_THREADS: 4}
+    tiny:                 # for 2-vCPU test VMs only
+      nodes: 1
+      ntasks_per_node: 1
+      cpus_per_task: 2
+      time: "00:05:00"
+      args: {N: 512, REPS: 2}
+      env: {OMP_NUM_THREADS: 2, OPENBLAS_NUM_THREADS: 2, BLIS_NUM_THREADS: 2}
     single-node:          # whole node: 16 physical cores
       nodes: 1
       ntasks_per_node: 1

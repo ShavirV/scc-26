@@ -10,8 +10,8 @@
       ansible.builtin.shell: |
         set -o pipefail
         hpc bench build blas-dgemm --stack {{ validate_perf_stack }}
-        hpc bench run blas-dgemm --stack {{ validate_perf_stack }} --preset smoke --wait --tag validate
-        hpc bench compare blas-dgemm --preset smoke
+        hpc bench run blas-dgemm --stack {{ validate_perf_stack }} --preset {{ validate_perf_preset }} --wait --tag validate
+        hpc bench compare blas-dgemm --preset {{ validate_perf_preset }}
       args: {executable: /bin/bash}
       register: validate_dgemm
       changed_when: false
@@ -21,7 +21,7 @@
       ansible.builtin.shell: |
         set -o pipefail
         hpc bench build mem-triad --stack {{ validate_perf_stack }}
-        hpc bench run mem-triad --stack {{ validate_perf_stack }} --preset single-node --wait --tag validate
+        hpc bench run mem-triad --stack {{ validate_perf_stack }} --preset {{ validate_perf_mem_preset }} --wait --tag validate
         hpc bench compare mem-triad
       args: {executable: /bin/bash}
       changed_when: false

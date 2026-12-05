@@ -9,6 +9,7 @@ Verified here = executed in the authoring sandbox (no Rocky 9.5, no cluster, no 
 - `mem-triad` compiled with GCC and ran (OpenMP); `mpi-pingpong` compiled with MPICH.
 
 ## Not verified (needs the hardware or network)
+- `vm-testbed/create-vms-libvirt.sh` and `docs/dry-run-cachyos.md`: written for KVM/libvirt, never run (no KVM in the authoring sandbox). MR408i RAID menu names (`docs/sunday-guide.md` 3.5) come from general MegaRAID knowledge, not from an HPE manual.
 - `docs/sunday-guide.md`: iLO/BIOS menu names come from HPE manuals' tables of contents and published SPEC reports for DL325 Gen11, not from your machines. The discovery flow assumes compute NICs can be raised by hand (`ip link set up`) and that firewalld allows ICMPv6 echo and ssh on link-local addresses (defaults do).
 - Full-mesh network: the connection/route generator was rendered offline and the route tables inspected, but never applied by NetworkManager
   (`routes4`, `dummy`, `route_metric4` handling in the installed community.general), nor the failover behaviour, nor Open MPI's pairing over three subnets.

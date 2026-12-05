@@ -7,7 +7,7 @@ Nothing here has been verified on the real machines. Items marked **DECIDE** cha
 |---|---|---|
 | Nodes | 3x DL325 Gen11, 1x EPYC 9135 (16C, 3.65 GHz base) | same |
 | Memory | 16 GB DDR5-4800 RDIMMs; head 2, compute 4 | 32 GB DDR5-6400 RDIMMs; head 2, compute 4 |
-| Disks | head 1x 600 GB, compute 1x 300 GB (HDD) | 2x 300 GB (head), 2 per compute line |
+| Disks | head 1x 600 GB, compute 1x 300 GB (HDD) | 2x 300 GB 10K SAS per node (final BOM), behind a MR408i-o RAID controller |
 | Boot | PXE / network boot from head (design notes) | n/a |
 **DECIDED:** the organiser BOM is correct (32 GB DDR5-6400; head 2 DIMMs = 64 GB, compute 4 = 128 GB), but the team received upgrades/swaps, so
 re-verify with `dmidecode -t memory` and `lsblk`. `slurm_real_memory_mb` stays a required per-host value (take it from `slurmd -C`).
@@ -34,6 +34,17 @@ workloads (HPCG, WRF, llama.cpp, ExaHyPE). Verify DIMM speed supported by the CP
 - **Disabled security by request:** firewalld off, SELinux disabled, passwordless sudo for `hpcadmin`, `mitigations=off`,
   anonymous Grafana admin. Revisit nothing; just don't expose these nodes beyond the competition LAN.
 - **IO500 storage** (partitioning, filesystem, which disks) is deliberately not automated.
+
+## Hardware confirmed by `Final_BOM_From_CHPC.xlsx` (organiser BOM, 3 x HPE ProLiant DL325 Gen11 8SFF)
+- CPU: 1 x AMD EPYC 9135 (16 cores, 3.65 GHz, 200 W) per node. No GPUs.
+- Memory: DDR5-6400 32 GB RDIMMs: head 2 (64 GB), each compute node 4 (128 GB). Only 2 or 4 of 12 channels are populated, so memory bandwidth
+  is far below the platform maximum: use NPS=1 and measure `mem-triad`.
+- Storage: 2 x 300 GB SAS 12G 10K HDD per node behind an HPE MR408i-o Gen11 RAID controller (4 GB cache, battery). Disks are only visible
+  to Linux as virtual drives you create in the controller (`docs/storage.md`).
+- Network: head = Broadcom BCM57412 2-port 10Gb SFP+ (PCIe) + Broadcom BCM5719 4-port 1GbE BASE-T (OCP): the uplink is a 1GbE BASE-T port.
+  Compute nodes = BCM57412 2-port 10Gb SFP+ (OCP) only: both ports are mesh ports, there is no other data NIC. 4 x 1 m Aruba 10G SFP+ DAC cables
+  (3 for the mesh, 1 spare): the nodes must sit next to each other. Linux drivers: `bnxt_en` (10G), `tg3` (1G).
+- Management: iLO 6 with an iLO Advanced licence on every node (remote console and virtual media work). Each node has a dedicated iLO port.
 
 ## BIOS / firmware checklist (verify names in iLO on the day)
 Performance-oriented workload profile, memory interleaving/NPS mode (try NPS1 vs NPS2/4 for bandwidth-bound codes),
