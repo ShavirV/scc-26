@@ -43,7 +43,7 @@ Only VALID runs (exit 0, validation passed, link check passed, primary metric pa
 before drawing conclusions: differences of a few percent are noise on a shared-state machine.
 
 ## Rebuild from scratch
-Fresh Rocky 9.5 on all nodes, restore `inventories/` (+ `vault.yml`), copy `cache/` (sources, AOCC/AOCL archives) if offline,
+Fresh Rocky 9.9 on all nodes, restore `inventories/` (+ `vault.yml`), copy `cache/` (sources, AOCC/AOCL archives) if offline,
 then: bootstrap -> infrastructure (reboot if told) -> services -> monitoring -> software -> `build-software` -> `validate`.
 Install media and BIOS settings are outside Ansible (see the open-questions BIOS checklist).
 

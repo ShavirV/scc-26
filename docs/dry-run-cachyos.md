@@ -1,4 +1,4 @@
-# Dry run on a CachyOS laptop (KVM, three Rocky 9.5 VMs)
+# Dry run on a CachyOS laptop (KVM, three Rocky 9.9 VMs)
 
 This page lets you do the whole Sunday procedure on three small virtual machines first. You use the same scripts, the same playbooks and the
 same checks as on Sunday. The differences are listed in part C. Read part C before you start part D.
@@ -45,17 +45,17 @@ virsh net-list --all
 - You use `ufw` or `firewalld` on the laptop: the VMs can have no internet. Run `sudo ufw allow in on virbr0` and `sudo ufw route allow in on virbr0` (ufw), or `sudo firewall-cmd --zone=libvirt --add-masquerade` (firewalld).
 - Docker is installed: Docker rules can block bridge traffic. Stop Docker for the test: `sudo systemctl stop docker docker.socket`.
 
-### A.3 Get the Rocky 9.5 ISO
+### A.3 Get the Rocky 9.9 ISO
 **Do:**
 ```bash
 cd /var/lib/libvirt/images
-sudo curl -LO https://dl.rockylinux.org/vault/rocky/9.5/isos/x86_64/Rocky-9.5-x86_64-minimal.iso
-sudo curl -LO https://dl.rockylinux.org/vault/rocky/9.5/isos/x86_64/CHECKSUM
-grep '^SHA256 (Rocky-9.5-x86_64-minimal.iso)' CHECKSUM | sed 's/^SHA256 (\(.*\)) = \(.*\)$/\2  \1/' | sha256sum -c -
+sudo curl -LO https://dl.rockylinux.org/pub/rocky/9/isos/x86_64/Rocky-9.9-x86_64-minimal.iso
+sudo curl -LO https://dl.rockylinux.org/pub/rocky/9/isos/x86_64/CHECKSUM
+grep '^SHA256 (Rocky-9.9-x86_64-minimal.iso)' CHECKSUM | sed 's/^SHA256 (\(.*\)) = \(.*\)$/\2  \1/' | sha256sum -c -
 ```
-**Check:** The last command prints `Rocky-9.5-x86_64-minimal.iso: OK`.
+**Check:** The last command prints `Rocky-9.9-x86_64-minimal.iso: OK`.
 
-**If the check fails:** If the download gives `404`, the vault path moved. Find the 9.5 minimal ISO on the Rocky website. If the checksum does not match, download the ISO again. Do not use an ISO that fails the check.
+**If the check fails:** If the download gives `404`, the path moved. Find the 9.9 minimal ISO on the Rocky website. If the site now offers a newer 9.x, you can use it: set `base_expected_os_version` to the version in `inventories/vm-test/group_vars/all/main.yml`. If the checksum does not match, download the ISO again. Do not use an ISO that fails the check.
 
 ### A.4 Make sure the repo on your laptop is up to date
 **Do:** In the repo folder on the laptop: `git status`. Copy the files of the newest `hpc-cluster.zip` into the repo folder if you did not do it yet. Commit them.
@@ -67,7 +67,7 @@ grep '^SHA256 (Rocky-9.5-x86_64-minimal.iso)' CHECKSUM | sed 's/^SHA256 (\(.*\))
 ### B.1 Create
 **Do:** In the repo folder on the laptop:
 ```bash
-./vm-testbed/create-vms-libvirt.sh /var/lib/libvirt/images/Rocky-9.5-x86_64-minimal.iso
+./vm-testbed/create-vms-libvirt.sh /var/lib/libvirt/images/Rocky-9.9-x86_64-minimal.iso
 ```
 The script creates three networks (`scc-p1`, `scc-p2`, `scc-p3`) and three VMs. The sizes: head 4 GB RAM, 2 CPUs, 40 GB disk. Compute 1 and compute 2: 2 GB RAM, 2 CPUs, 20 GB disk.
 

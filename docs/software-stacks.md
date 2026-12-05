@@ -93,7 +93,7 @@ installs the RPMs, and `hpc sw build` just registers the module. This is how the
 source build (`os-gcc14-sysopenblas` vs `os-gcc14-openblas`) and distro Clang with GCC (`os-llvm-sysopenblas`).
 
 ## Zen 5 notes
-- Rocky 9.5's system GCC 11 does not know `-march=znver5`; `gcc-toolset-14` does, hence it is the baseline compiler.
+- Rocky 9.9's system GCC 11 does not know `-march=znver5`; `gcc-toolset-14` does, hence it is the baseline compiler.
 - Which BLAS wins on Zen 5, and whether OpenBLAS 0.3.28's kernels for it are good, is an open question.
   Measure with `blas-dgemm` (OpenBLAS `target` values, BLIS `config`, AOCL) before choosing for HPL.
 - Nothing measured on Intel in the preparation round is assumed to hold here.

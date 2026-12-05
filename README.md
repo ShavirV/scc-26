@@ -1,7 +1,7 @@
 # SCC cluster automation
 
 Automation for our CHPC Student Cluster Competition 2026 cluster: three single-socket
-**AMD EPYC 9135** (Zen 5, 16 cores) nodes running **Rocky Linux 9.5**. Goal: the **best performance per
+**AMD EPYC 9135** (Zen 5, 16 cores) nodes running **Rocky Linux 9.9**. Goal: the **best performance per
 benchmark on this hardware**, reproducibly, with the setup fast enough to redo from scratch.
 
 | Layer | Tool | Where |
@@ -16,7 +16,7 @@ The one thing kept out of git is credentials (`vault.yml`, git-ignored).
 
 > Status: initial scaffold. Nothing has been run on the real nodes yet (they are collected on competition day).
 > The framework (`hpc`) is unit-tested and was exercised end-to-end with a real OpenBLAS build on a dev machine;
-> the Ansible roles pass `ansible-lint` (production profile) and syntax checks but are **untested on Rocky 9.5 hardware**.
+> the Ansible roles pass `ansible-lint` (production profile) and syntax checks but are **untested on Rocky 9.9 hardware**.
 > Read [`docs/assumptions-and-open-questions.md`](docs/assumptions-and-open-questions.md) first.
 
 ## Layout

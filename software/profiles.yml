@@ -13,7 +13,7 @@ profiles:
   znver4:
     gcc: "-O3 -march=znver4 -mtune=znver4"
     llvm: "-O3 -march=znver4"
-  # EPYC 9135 is Zen 5. GCC needs >= 14 for znver5 (Rocky 9.5 system GCC 11 does not know it).
+  # EPYC 9135 is Zen 5. GCC needs >= 14 for znver5 (Rocky 9.9 system GCC 11 does not know it).
   znver5:
     gcc: "-O3 -march=znver5 -mtune=znver5"
     llvm: "-O3 -march=znver5"

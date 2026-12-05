@@ -1,4 +1,15 @@
 ---
+- name: The installed Rocky release is the planned one
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.distribution == 'Rocky'
+      - ansible_facts.distribution_version is version(base_expected_os_version, '==')
+    fail_msg: >-
+      {{ inventory_hostname }} runs {{ ansible_facts.distribution }} {{ ansible_facts.distribution_version }}, the plan is Rocky
+      {{ base_expected_os_version }}. Reinstall from the right ISO, or change base_expected_os_version (and base_dnf_releasever) on purpose.
+    quiet: true
+  when: base_expected_os_version | length > 0
+
 - name: Pin dnf $releasever (stay on the installed Rocky minor release)
   ansible.builtin.copy:
     dest: /etc/dnf/vars/releasever

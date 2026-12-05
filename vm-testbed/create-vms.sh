@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Same as create-vms.ps1 for Linux, macOS (Intel) and WSL-with-VBoxManage-in-PATH.
-#   ./create-vms.sh /path/to/Rocky-9.5-x86_64-minimal.iso [--single]
+#   ./create-vms.sh /path/to/Rocky-9.9-x86_64-minimal.iso [--single]
 set -euo pipefail
 ISO=${1:?usage: create-vms.sh ISO [--single]}
 SINGLE=${2:-}

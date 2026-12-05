@@ -3,7 +3,7 @@
 > On Linux (Arch/CachyOS, Ubuntu, Fedora) prefer KVM/libvirt: see `docs/dry-run-cachyos.md`. This page is for VirtualBox (Windows, macOS Intel).
 
 Goal: rehearse the whole deployment on throw-away VMs that copy the real cluster's *shape*: full-mesh network without a switch,
-head NAT uplink, Rocky 9.5, Slurm, NFS, Lmod, monitoring, builds. A VM tells you nothing about Zen 5 performance, `znver5`,
+head NAT uplink, Rocky 9.9, Slurm, NFS, Lmod, monitoring, builds. A VM tells you nothing about Zen 5 performance, `znver5`,
 SMT/governor effects or 10G speed. Those stay unverified until the hardware arrives.
 
 ## Which laptop?
@@ -12,7 +12,7 @@ SMT/governor effects or 10G speed. Those stay unverified until the hardware arri
 | Windows 10/11 | Yes: VirtualBox + `create-vms.ps1`. Use the built-in OpenSSH (`ssh`, `scp`) in PowerShell or Windows Terminal. |
 | Ubuntu / Arch | Yes: VirtualBox + `create-vms.sh` (on Arch: `virtualbox` + `virtualbox-host-modules-arch`; on Ubuntu `virtualbox`). KVM/libvirt also works but the scripts here target VirtualBox. |
 | macOS Intel | Yes, `create-vms.sh`. |
-| macOS Apple Silicon | **No x86 VMs** (VirtualBox 7.x there only runs ARM guests). Use another teammate's machine, or an aarch64 Rocky 9.5 VM in UTM: roles and Slurm get tested, but not x86-specific recipes (OpenBLAS targets, AOCC/AOCL). |
+| macOS Apple Silicon | **No x86 VMs** (VirtualBox 7.x there only runs ARM guests). Use another teammate's machine, or an aarch64 Rocky 9.9 VM in UTM: roles and Slurm get tested, but not x86-specific recipes (OpenBLAS targets, AOCC/AOCL). |
 Only **one** machine needs to run the VMs. Everyone else works against the real cluster, from any OS, because the controller is the **head
 node**: laptops just `ssh deploy@<head uplink address>` (Windows: PowerShell/VS Code Remote-SSH; macOS/Linux: terminal). Ansible itself
 is not run on Windows. Git hygiene across OSes: `.gitattributes` forces LF line endings (CRLF breaks shell scripts); do not zip the repo on
@@ -27,20 +27,19 @@ If the host has under 12 GB free RAM start with Single. Compiling OpenBLAS on 2 
 
 ## 1. Prerequisites
 - VirtualBox 7.x, hardware virtualisation enabled in BIOS. (Windows Hyper-V/WSL2 on = VirtualBox is slower but works.)
-- Rocky 9.5 **minimal** ISO. 9.5 is in the vault now; try
-  `https://dl.rockylinux.org/vault/rocky/9.5/isos/x86_64/Rocky-9.5-x86_64-minimal.iso` (search the Rocky site if moved). Use 9.5, not the latest.
+- Rocky 9.9 **minimal** ISO: `https://dl.rockylinux.org/pub/rocky/9/isos/x86_64/Rocky-9.9-x86_64-minimal.iso` (search the Rocky site if moved). See `docs/os-pinning.md`.
 
 ## 2. Create the VMs
 Windows (PowerShell; allow the script once with `Set-ExecutionPolicy -Scope Process Bypass`):
 ```powershell
 cd hpc-cluster\vm-testbed
-.\create-vms.ps1 -Iso C:\isos\Rocky-9.5-x86_64-minimal.iso          # add -Single for one VM
+.\create-vms.ps1 -Iso C:\isos\Rocky-9.9-x86_64-minimal.iso          # add -Single for one VM
 ```
-Linux/macOS: `./vm-testbed/create-vms.sh ~/isos/Rocky-9.5-x86_64-minimal.iso` (`--single` for one VM).
+Linux/macOS: `./vm-testbed/create-vms.sh ~/isos/Rocky-9.9-x86_64-minimal.iso` (`--single` for one VM).
 Result: `scc-head` (NAT + internal nets `scc-p1`, `scc-p2`), `scc-compute1` (`scc-p1`, `scc-p3`), `scc-compute2` (`scc-p2`, `scc-p3`):
 that is the three-cable mesh. NAT port forwards on the head: SSH 2222, Grafana 3000, Prometheus 9090. Compute VMs have no internet adapter.
 
-## 3. Install Rocky 9.5 in each VM
+## 3. Install Rocky 9.9 in each VM
 Installer: **Installation Destination** automatic; **Software Selection** Minimal Install; **Root** set a password; **User** `deploy`
 (tick *Make this user administrator*); **Network & Host Name**: hostname `headnode` / `compute1` / `compute2`, leave network defaults
 (the head's NAT adapter gets DHCP; compute nodes need no address, the discovery script assigns it). Reboot, eject the ISO.
@@ -97,6 +96,6 @@ Roll back with the snapshot and run `site.yml` once to test a from-scratch rebui
 
 ## What to expect and report back
 Expect failures: the roles have never run on Rocky. Send the failing task name and `-vv` text. Likely suspects: package names, Slurm
-RPM build dependencies, 9.5 repo resolution (`dnf makecache` task), Grafana/Prometheus downloads, nmcli route/dummy options, the
+RPM build dependencies, repository resolution (`dnf makecache` task), Grafana/Prometheus downloads, nmcli route/dummy options, the
 discovery script on VirtualBox NICs. **VM-only differences** (not for the real inventory): MTU 1500, 2 cores, no SMT, no cpufreq,
 `native` compile profile, trust-first-use, `deploy` user.

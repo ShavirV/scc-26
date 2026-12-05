@@ -1,7 +1,7 @@
 ---
 # Distribution OpenBLAS (Rocky CRB: openblas-openmp + openblas-devel), installed by roles/hpc_software.
 # Kept as its own recipe so it can be benchmarked against the source build (`openblas`) and AOCL/BLIS.
-# UNVERIFIED on Rocky 9.5: check header dir and library names with `rpm -ql openblas-devel openblas-openmp`.
+# UNVERIFIED on Rocky 9.9: check header dir and library names with `rpm -ql openblas-devel openblas-openmp`.
 name: openblas-system
 kind: library
 provides: [blas, lapack]

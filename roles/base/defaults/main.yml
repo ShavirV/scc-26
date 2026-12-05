@@ -2,3 +2,4 @@
 base_selinux_state: disabled            # performance/frictionless: no SELinux
 base_disable_firewalld: true            # no firewall by design (isolated competition network)
 base_epel_releasever: "9"             # replaces $releasever in EPEL repo files when base_dnf_releasever is set
+base_expected_os_version: ""         # e.g. "9.9": stop if a node runs another release (empty = no check)

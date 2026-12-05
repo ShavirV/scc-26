@@ -1,6 +1,6 @@
 # Implementation status
 
-Verified here = executed in the authoring sandbox (no Rocky 9.5, no cluster, no systemd, no Galaxy access).
+Verified here = executed in the authoring sandbox (no Rocky 9.9, no cluster, no systemd, no Galaxy access).
 
 ## Verified
 - yamllint, ansible-lint (production profile), `--syntax-check` of every playbook, shellcheck, ruff, pytest (15 tests),
@@ -16,8 +16,8 @@ Verified here = executed in the authoring sandbox (no Rocky 9.5, no cluster, no 
 - `scripts/discover-links.py`: matching logic unit-tested with synthetic data; IPv6 link-local discovery, ssh bootstrap and `--apply` never run on real NICs.
 - `roles/scratch` (destructive disk setup) and the vendor-archive hash check were never executed.
 - VM test bed (`inventories/vm-test`, `vm-single`, `vm-testbed/create-vms.ps1`): inventories parse and lint; the PowerShell script and the VirtualBox steps were never run (no Windows/VirtualBox here).
-- Whether Rocky 9.5 repositories still resolve with the pin (first thing the VM test shows).
-- Every Ansible role on Rocky 9.5: package names (CRB `openblas-devel`, `gcc-toolset-14-*`, `clang`/`libomp`), NetworkManager
+- That `gcc-toolset-14`, `clang`, `libomp`, CRB `openblas-devel` exist in Rocky 9.9 (first thing the dry run shows).
+- Every Ansible role on Rocky 9.9: package names (CRB `openblas-devel`, `gcc-toolset-14-*`, `clang`/`libomp`), NetworkManager
   bridge, NFS, tuned, grubby, SMT unit, Slurm RPM build, Prometheus/Grafana install, and all `validate` assertions.
 - `mpi-pingpong` execution (MPI launch is broken in the sandbox: even a hello-world got rank 0/1 twice).
 - Source downloads and sha256 for OpenMPI, MPICH, BLIS, FFTW, Slurm (unpinned; builds refuse them without `--trust-first-use`).
@@ -25,12 +25,12 @@ Verified here = executed in the authoring sandbox (no Rocky 9.5, no cluster, no 
 - Whether Zen 5 kernels in OpenBLAS 0.3.28 / BLIS 1.1 are good: that is what the framework exists to measure.
 
 ## Decided
-Organiser BOM is correct (32 GB DDR5-6400); no switch: routed full mesh (3 cables, /30 per link, /32 identity per node) with head NAT uplink; Rocky pinned to 9.5.
+Organiser BOM is correct (32 GB DDR5-6400); no switch: routed full mesh (3 cables, /30 per link, /32 identity per node) with head NAT uplink; Rocky 9.9 (any OS allowed by the rules; see docs/os-pinning.md).
 
 ## Fixed in this revision
 - Network was configured after `dnf`, so compute nodes had no internet: `infrastructure.yml` now brings up head then compute network first.
 - `nmcli` module prerequisites (`NetworkManager-libnm`, `python3-gobject-base`) were never installed.
-- EPEL repos break under a 9.5 pin (no `epel-9.5`): mapped to `9`.
+- If a minor-release pin is set, EPEL repos would break (no `epel-9.x`): mapped to `9`. The default is now no pin; the OS release is asserted instead (`base_expected_os_version`).
 - Controller on Rocky's Python 3.9 needs ansible-core 2.15 and community.general < 11: `requirements-controller.txt`.
 
 ## Open decisions (see assumptions file)

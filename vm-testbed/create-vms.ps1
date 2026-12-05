@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS  Creates the VirtualBox test-bed VMs (empty, ISO attached) for docs/vm-testbed.md.
-.EXAMPLE   .\create-vms.ps1 -Iso C:\isos\Rocky-9.5-x86_64-minimal.iso            # 3 VMs (head + 2 compute)
-.EXAMPLE   .\create-vms.ps1 -Iso C:\isos\Rocky-9.5-x86_64-minimal.iso -Single    # 1 VM
+.EXAMPLE   .\create-vms.ps1 -Iso C:\isos\Rocky-9.9-x86_64-minimal.iso            # 3 VMs (head + 2 compute)
+.EXAMPLE   .\create-vms.ps1 -Iso C:\isos\Rocky-9.9-x86_64-minimal.iso -Single    # 1 VM
 #>
 param(
     [Parameter(Mandatory)][string]$Iso,

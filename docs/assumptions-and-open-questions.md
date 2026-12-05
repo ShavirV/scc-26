@@ -25,9 +25,9 @@ workloads (HPCG, WRF, llama.cpp, ExaHyPE). Verify DIMM speed supported by the CP
 - **The head node is also a compute node** in Slurm (48 cores total).
 - **Homogeneous CPUs**: builds happen on the head with `znver5` flags and run everywhere. `hpc hw detect` shows the
   compiler-detected `-march=native` for a sanity check.
-- **Rocky is pinned to 9.5 (decided)**, see `docs/os-pinning.md` for the rationale and the offline-mirror fallback. The repo assumes
-  `gcc-toolset-14` exists in 9.5 AppStream and that the 9.5 kernel handles Zen 5 (check `lscpu`, THP, NUMA). The VM test bed verifies the
-  repository and package assumptions.
+- **Rocky release: 9.9 (decided; the rules allow any OS).** See `docs/os-pinning.md`. The repo asserts the installed release
+  (`base_expected_os_version`) and does not pin dnf by default (9.9 is the current 9.x). Assumed, to be shown by the dry run: `gcc-toolset-14`
+  exists in 9.9 AppStream and its kernel handles Zen 5 (check `lscpu`, THP, NUMA).
 - **SMT** stays on (`tuning_smt: "on"`), Slurm sees 2 threads/core. Compare off/on for HPL/HPCG.
 - **Nodes have no InfiniBand/RoCE** per the BOM; MPI uses TCP over 10GbE.
 - **No GPUs**, so no GPU monitoring.
@@ -55,7 +55,7 @@ Record the chosen settings in the repo; `hpc hw detect` stores `lscpu`/`numactl`
 - Checksums: pinned for OpenBLAS 0.3.28, Prometheus 2.55.1, node_exporter 1.8.2 (downloaded and hashed). **Unpinned:** OpenMPI 5.0.6,
   MPICH 4.2.3, BLIS 1.1, FFTW 3.3.10, Slurm 25.11.6 (hosts unreachable from the authoring sandbox). Builds refuse unpinned sources.
 - `aocc`, `aocl` recipes: written from documentation, never run. `grafana-11.4.0` availability and the Slurm RPM build flags
-  (`pmix`) are unverified. All Ansible roles are untested on Rocky 9.5.
+  (`pmix`) are unverified. All Ansible roles are untested on Rocky 9.9.
 - Slurm 25.11.6 and the prep repo's overall procedure were taken from `chpc-tech-eval/scc`; its Intel-based performance
   conclusions are **not** reused.
 - The nationals README gives llama.cpp as "v0.6.0, commit d812350"; that does not look like upstream's tag scheme: check before building.

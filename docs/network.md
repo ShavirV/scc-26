@@ -27,7 +27,7 @@ Each node has two SFP+ ports (at least) and the head has a separate uplink port.
   Aggregate bandwidth for collectives is limited by the cable count, and there is no RDMA. Verify with `iperf3` per pair.
 
 ## On Sunday: finding NIC names and cable mapping
-1. Install Rocky 9.5 on all three nodes. Head: enable the uplink NIC with DHCP in the installer, create the sudo user (e.g. `deploy`).
+1. Install Rocky 9.9 on all three nodes. Head: enable the uplink NIC with DHCP in the installer, create the sudo user (e.g. `deploy`).
    Compute nodes: no network configuration is needed at install time. They must be running with sshd enabled (default).
 2. Plug in all three DAC cables and the uplink. Boot everything.
 3. On the head: `python3 scripts/discover-links.py auto --user deploy`. It brings all physical NICs up, finds neighbours with IPv6

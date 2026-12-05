@@ -1,7 +1,7 @@
 # Deployment
 
 ## Before you start (needs the real hardware)
-1. Install Rocky 9.5 on each node (head: with the WAN uplink). Create a sudo user or use root; set root/`ansible_user` accordingly.
+1. Install Rocky 9.9 on each node (head: with the WAN uplink). Create a sudo user or use root; set root/`ansible_user` accordingly.
 2. On each node run `ip -br link`, `lscpu`, `free -m`, `lsblk` and edit `inventories/cluster/`:
    - `group_vars/head.yml`, `compute.yml`: replace every `REPLACE_*` interface name; confirm addressing in `hosts.yml`.
    - `host_vars/<node>.yml`: `slurm_real_memory_mb` (from `slurmd -C`) is **required**; the playbook refuses to guess.

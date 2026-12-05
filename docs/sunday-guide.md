@@ -32,7 +32,7 @@ Read this guide from top to bottom. Do not skip steps. Do not change the order.
 - [ ] The uplink cable (RJ45 Ethernet). The head has a 4-port 1 Gb BASE-T card for it.
 - [ ] Two RJ45 Ethernet cables for your laptop (one for the venue network, one for iLO). A USB Ethernet adapter helps.
 - [ ] A monitor, a video adapter (the servers have VGA at the rear), and a USB keyboard.
-- [ ] The Rocky Linux **9.5 minimal ISO** on your laptop (iLO can mount it for you, see 2.6). A USB stick with the ISO is the backup. Write it as a bootable disk (Windows: Rufus, DD mode. macOS/Linux: `sudo dd if=Rocky-9.5-x86_64-minimal.iso of=/dev/<stick> bs=4M status=progress`). Use 9.5. Do not use a newer version.
+- [ ] The Rocky Linux **9.9 minimal ISO** on your laptop (iLO can mount it for you, see 2.6). A USB stick with the ISO is the backup. Write it as a bootable disk (Windows: Rufus, DD mode. macOS/Linux: `sudo dd if=Rocky-9.9-x86_64-minimal.iso of=/dev/<stick> bs=4M status=progress`). Use 9.9, the release the inventory expects.
 - [ ] The repo on your laptop (as a Git clone or as `hpc-cluster.zip`).
 - [ ] Your SSH public key and the public keys of the team (see 0.4).
 - [ ] The venue network facts: Does it give addresses automatically (DHCP)? Does it need a fixed address? Is there a proxy or a login page? Ask the venue staff.
@@ -126,7 +126,7 @@ iLO gives you remote power control, a remote console and virtual media (it can m
 **If the check fails:** A message can say you need a license. Open **Administration** → **Licensing** and check that iLO Advanced is active. If it is not, use the monitor and keyboard.
 
 ### 2.6 Mount the Rocky ISO (replaces the USB stick)
-**Do:** In the remote console, open **Virtual Media** (or the CD/DVD menu). Choose **Local ISO file** (or **Virtual Media URL**). Select the Rocky 9.5 ISO on your laptop.
+**Do:** In the remote console, open **Virtual Media** (or the CD/DVD menu). Choose **Local ISO file** (or **Virtual Media URL**). Select the Rocky 9.9 ISO on your laptop.
 
 **Check:** The iLO page shows the ISO as connected. In section 4.1 the boot menu (`F11`) lists the iLO virtual drive.
 
@@ -194,14 +194,14 @@ Each node has two 300 GB disks behind an HPE MR408i-o RAID controller. Linux see
 
 ---
 
-## 4. Install Rocky Linux 9.5
+## 4. Install Rocky Linux 9.9
 
 Install the **head first**. Then compute 1. Then compute 2.
 
 ### 4.1 Start the installer
 **Do:**
 1. Mount the ISO (section 2.6) or put the USB stick in the node. Restart the node. Press `F11` at the HPE logo for the boot menu.
-2. Choose the iLO virtual drive or the USB stick. Choose **Install Rocky Linux 9.5**.
+2. Choose the iLO virtual drive or the USB stick. Choose **Install Rocky Linux 9.9**.
 
 **Check:** The installer asks for a language.
 
@@ -234,9 +234,9 @@ Press **Begin Installation**. Wait. Press **Reboot System**. Remove the USB stic
 cat /etc/os-release | grep -E '^(NAME|VERSION)='
 hostnamectl --static
 ```
-**Check:** The output shows `Rocky Linux`, `VERSION="9.5 (Blue Onyx)"`, and the correct host name.
+**Check:** The output shows `Rocky Linux`, `VERSION="9.9 (Blue Onyx)"`, and the correct host name.
 
-**If the check fails:** If the version is not 9.5, you used the wrong ISO. Install again with the 9.5 ISO.
+**If the check fails:** If the version is not 9.9, you used the wrong ISO. Install again with the 9.9 ISO. (Other releases: see `docs/os-pinning.md`.)
 
 ### 4.5 Make sudo work without a password (all nodes)
 **Do:** Type on each node:
@@ -737,7 +737,7 @@ Then copy the repo off the head to your laptop (`git push`, or `scp -r`). Do thi
 ### 16.2 Common problems
 | Problem | Action |
 |---|---|
-| `dnf cannot download`, `404`, or `repomd.xml` error | The 9.5 repositories cannot be found. On the head: `sudo rm -f /etc/dnf/vars/releasever`, then `sudo dnf clean all`. Set `base_dnf_releasever: ""` in `inventories/cluster/group_vars/all/main.yml`. Read `docs/os-pinning.md`. Run the step again. |
+| `dnf cannot download`, `404`, or `repomd.xml` error | The venue network can block the mirrors. Try `sudo dnf clean all && sudo dnf makecache`. If it still fails, ask the venue about a proxy, or set `proxy=` in `/etc/dnf/dnf.conf`. If you set `base_dnf_releasever`, set it back to `""` (see `docs/os-pinning.md`). |
 | Node does not start, no video | The BIOS can be too old for the CPU. Update the BIOS in iLO: **Firmware & OS Software** → **Update Firmware**. Ask the team lead first. |
 | Discovery finds only 1 neighbour | A cable is loose or the compute ports are down. Do 4.6 and 6.1. |
 | `ssh-copy-id` times out | The compute node has no address on the cable. Run 6.2 again with `--apply`. |

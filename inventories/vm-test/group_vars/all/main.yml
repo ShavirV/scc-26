@@ -20,9 +20,11 @@ network_mesh_links:
 hpc_root: /opt/hpc
 
 # ---- Packages / OS ----
-# Rocky is pinned to 9.5 (competition OS; no mid-event drift of kernel/glibc/toolchains). See docs/os-pinning.md.
-# The pin makes dnf resolve `$releasever` as 9.5. EPEL has no "9.5" repo, so roles/base points EPEL at "9".
-base_dnf_releasever: "9.5"
+# OS release. Rocky 9.9 is the current 9.x release (Nov 2026), so dnf's default `$releasever` (= 9) already means 9.9 and no pin is needed
+# until 9.10 appears. `base_expected_os_version` stops the run if a node was installed from the wrong ISO. To freeze on a minor release
+# later set base_dnf_releasever to e.g. "9.9". To use another release set both variables to it. See docs/os-pinning.md.
+base_expected_os_version: "9.9"
+base_dnf_releasever: ""
 base_epel_releasever: "9"
 base_packages:
   - vim-enhanced

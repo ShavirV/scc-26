@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Creates the dry-run VMs with KVM/libvirt (Arch/CachyOS, Ubuntu, Fedora). See docs/dry-run-cachyos.md.
-#   ./create-vms-libvirt.sh /var/lib/libvirt/images/Rocky-9.5-x86_64-minimal.iso [--single]
+#   ./create-vms-libvirt.sh /var/lib/libvirt/images/Rocky-9.9-x86_64-minimal.iso [--single]
 # Mesh: scc-p1 = head<->compute1, scc-p2 = head<->compute2, scc-p3 = compute1<->compute2 (isolated L2, no DHCP).
 # The head also gets libvirt's NAT network "default" as its uplink. Extra disk: SCRATCH_GB=5 adds a 2nd disk per VM.
 set -euo pipefail
@@ -14,7 +14,7 @@ HEAD_RAM=${HEAD_RAM_MB:-4096}; COMPUTE_RAM=${COMPUTE_RAM_MB:-2048}; CPUS=${CPUS:
 [ -e /dev/kvm ] || echo "WARNING: /dev/kvm missing: VMs will be very slow (enable virtualisation in the BIOS)"
 
 osv=generic
-for c in rocky9.5 rocky9.4 rocky9-unknown rhel9.5 rhel9.4 rhel9-unknown rhel9.0; do
+for c in rocky9.9 rocky9.8 rocky9.7 rocky9.6 rocky9.5 rocky9-unknown rhel9.5 rhel9.4 rhel9-unknown rhel9.0; do
     if osinfo-query os -f short-id 2>/dev/null | tr -d ' ' | grep -qx "$c"; then osv=$c; break; fi
 done
 echo "os-variant: $osv"
