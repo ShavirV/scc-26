@@ -10,6 +10,13 @@
       loop: "{{ nfs_exports }}"
       loop_control: {label: "{{ item.path }}"}
 
+    - name: Config directories exist (Rocky does not ship /etc/nfs.conf.d)
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop: [/etc/nfs.conf.d, /etc/exports.d]
+
     - name: Raise nfsd thread count
       ansible.builtin.copy:
         dest: /etc/nfs.conf.d/90-hpc.conf
