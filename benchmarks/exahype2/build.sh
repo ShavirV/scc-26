@@ -32,7 +32,7 @@ py="$HPC_INSTALL_DIR/venv/bin/python"
 # autotools bootstrap once, then copy the tree for the MPI build (autotools builds in-tree)
 ( cd "$HPC_INSTALL_DIR/Peano-omp" \
   && libtoolize && aclocal && autoconf && autoheader && cp src/config.h.in . && automake --add-missing )
-cp -r "$HPC_INSTALL_DIR/Peano-omp" "$HPC_INSTALL_DIR/Peano-mpi"
+cp -R "$HPC_INSTALL_DIR/Peano-omp" "$HPC_INSTALL_DIR/Peano-mpi"
 
 build_tree() {          # $1 = tree, rest = extra configure arguments
     local tree=$1
@@ -50,7 +50,7 @@ generate() {            # $1 = tree, $2 = name, rest = point-explosion.py argume
     local tree=$1 name=$2 dir exe
     shift 2
     dir="$tree/$APP-$name"
-    cp -r "$tree/$APP" "$dir"
+    cp -R "$tree/$APP" "$dir"
     ( cd "$dir" || exit 1
       echo "python3 point-explosion.py $*" > GENERATE-COMMAND.txt
       PYTHONPATH="$tree/python" "$py" point-explosion.py "$@" )

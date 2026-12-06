@@ -15,8 +15,8 @@ fi
 case_dir=${HPC_ARG_CASE_DIR:-$HPC_BENCH_DIR/orkney}
 mode=${HPC_ARG_MODE:-baseline}
 rm -rf DATA OUTPUT_FILES DATABASES_MPI bin
-cp -r "$case_dir/DATA" DATA
-cp -r "$case_dir/DATA" DATA_baseline
+cp -R "$case_dir/DATA" DATA
+cp -R "$case_dir/DATA" DATA_baseline
 mkdir -p OUTPUT_FILES DATABASES_MPI
 ln -s "$HPC_INSTALL_DIR/bin" bin
 

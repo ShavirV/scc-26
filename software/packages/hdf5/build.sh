@@ -5,6 +5,7 @@ args=(--prefix="$HPC_PREFIX" --enable-shared --enable-hl --enable-fortran --disa
       --enable-build-mode=production)
 fflags="$HPC_OPT_FLAGS"
 if [ -n "${MPICC:-}" ]; then
+    # shellcheck disable=SC2153  # MPIFC is exported by the stack environment
     args+=(--enable-parallel CC="$MPICC" FC="$MPIFC")
 else
     args+=(CC="$CC" FC="$FC")

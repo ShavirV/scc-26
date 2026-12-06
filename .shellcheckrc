@@ -1,3 +1,5 @@
 shell=bash
 # benchmark scripts source ../_shared/*.sh through $HPC_BENCH_DIR, which shellcheck cannot resolve
 disable=SC1091
+# SC2337 (shellcheck >= 0.12): grep -q at the end of a pipe; the callers only test for a match
+disable=SC2337

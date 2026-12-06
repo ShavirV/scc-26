@@ -18,7 +18,7 @@ cmake .. -DCMAKE_BUILD_TYPE=Release \
 make -j"$HPC_JOBS"
 mkdir -p "$HPC_INSTALL_DIR/bin"
 cp ECsim "$HPC_INSTALL_DIR/bin/"
-cp -r ../inputfiles "$HPC_INSTALL_DIR/"
+cp -R ../inputfiles "$HPC_INSTALL_DIR/"
 cp CMakeCache.txt "$HPC_BENCH_DIR/build.sh" "$HPC_INSTALL_DIR/"
 hpc_build_info "ecsim-x: branch CPU, commit $ECSIM_REF" \
     "petsc_config: --with-fc=0 --with-debugging=0 --with-blaslapack-lib=<stack BLAS> COPTFLAGS/CXXOPTFLAGS=$HPC_OPT_FLAGS" \

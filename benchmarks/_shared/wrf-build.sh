@@ -33,7 +33,7 @@ wrf_build_variant() {   # $1 = case, $2 = variant, $3 = pristine source tree
     local case=$1 variant=$2 src=$3 tree opt dest fcoptim arch
     tree="$HPC_BUILD_DIR/WRF-${variant//+/}"
     dest="$HPC_INSTALL_DIR/$variant"
-    cp -r "$src" "$tree"
+    cp -R "$src" "$tree"
     cd "$tree" || return 1
     opt=$(wrf_menu_option "$variant")
     [ -n "$opt" ] || { echo "wrf: no menu option for $variant" >&2; return 1; }
@@ -77,7 +77,7 @@ wrf_build_variant() {   # $1 = case, $2 = variant, $3 = pristine source tree
     mkdir -p "$dest/main"
     for e in $exes; do cp "main/$e" "$dest/main/"; done
     # run/ holds links to the physics tables and to ../main/*.exe; copy with links resolved, like `cp -rL` in the instructions
-    cp -rL run "$dest/run"
+    cp -RL run "$dest/run"
     rm -f "$dest"/run/*.exe "$dest"/run/namelist.input
     cp configure.wrf configure.wrf.orig compile.log "$dest/"
     if [ "$case" != "em_real" ]; then
