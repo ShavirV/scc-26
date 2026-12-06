@@ -1,6 +1,5 @@
 ---
-# NIC names below are the libvirt testbed's (virtio, same PCI order every time). On other hypervisors re-run scripts/discover-links.py and replace them.
-network_mesh_ports: {headnode: enp1s0, compute2: enp2s0}
+network_mesh_ports: {headnode: REPLACE_PORT_TO_HEADNODE, compute2: REPLACE_PORT_TO_COMPUTE2}
 cluster_ip: 10.77.0.2
 # VM sizing from docs/vm-testbed.md; RealMemory must be BELOW the VM's RAM: confirm with `slurmd -C` and lower if needed.
 slurm_sockets: 1

@@ -68,6 +68,9 @@
 - name: Applied tuning matches the inventory (SMT, THP, governor)
   ansible.builtin.assert:
     that:
-      - "'smt: ' ~ ('on' if tuning_smt | default('on') == 'on' else 'off') in validate_tuning.stdout or 'smt: n/a' in validate_tuning.stdout or 'smt: notsupported' in validate_tuning.stdout"
+      - >-
+        ('smt: ' ~ ('on' if tuning_smt | default('on') == 'on' else 'off')) in validate_tuning.stdout
+        or 'smt: n/a' in validate_tuning.stdout
+        or 'smt: notsupported' in validate_tuning.stdout
       - "('[' ~ tuning_thp | default('always') ~ ']') in validate_tuning.stdout"
     quiet: true

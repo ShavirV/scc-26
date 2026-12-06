@@ -68,8 +68,8 @@ python3 scripts/discover-links.py auto --user deploy --apply   # expect: head<->
 It prints `network_mesh_ports` for every VM. Paste them into `inventories/vm-test/host_vars/<vm>.yml` in place of the `REPLACE_...` values
 (and `network_wan_ifname` on the head). Check with `grep -rn REPLACE inventories/vm-test` (no output). Then:
 ```bash
-ansible-playbook playbooks/infrastructure.yml --tags network --limit headnode   # the head must have its 10.77.x.1 addresses first
-ping -c2 10.77.1.2; ping -c2 10.77.2.2
+ansible-playbook playbooks/infrastructure.yml --tags network --limit headnode   # the head must have its link addresses first
+ping -c2 10.77.1.2; ping -c2 10.77.2.2          # the b_ip of the head links in network_mesh_links (10.77.x scheme by default)
 ssh-copy-id deploy@10.77.1.2; ssh-copy-id deploy@10.77.2.2
 ansible-playbook playbooks/infrastructure.yml --tags network
 ssh deploy@10.77.1.2 'ping -c2 1.1.1.1; ip route get 10.77.0.3'    # internet via head NAT; route to compute2 via the direct cable

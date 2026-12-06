@@ -171,6 +171,10 @@ export ANSIBLE_INVENTORY=inventories/vm-test/hosts.yml
 
 **Check:** All checks of sections 6 and 7 pass. In 6.2 the script finds the neighbours on the three mesh networks. The driver column shows `virtio_net` for all ports. The script cannot tell the uplink by the driver here; it takes the port with the default route. In 7.4 the route to `10.77.0.3` shows the port that connects compute 1 to compute 2.
 
+**Known values for this libvirt test bed (cross-check, do not commit them):** the virtio NICs appear in PCI order, so the discovery script
+normally prints: head uplink `enp1s0`, head to compute 1 `enp2s0`, head to compute 2 `enp3s0`; compute 1 to head `enp1s0`, to compute 2 `enp2s0`;
+compute 2 to head `enp1s0`, to compute 1 `enp2s0`. If the script prints other names, trust the script.
+
 ### D.4 Test a cable failure
 This test is only possible in the dry run.
 
