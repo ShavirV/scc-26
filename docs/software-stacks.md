@@ -56,6 +56,16 @@ Shipped stacks cover: open (GCC + OpenMPI/MPICH + OpenBLAS/BLIS + FFTW), vendor 
 GCC + AOCL (separates the library effect from the compiler effect). **None of these is "the best": they are the
 candidates to measure.** Create more by copying a file, e.g. an OpenBLAS `target` comparison or a `znver4`-profile stack.
 
+Application stacks for the nationals (table in `docs/nationals-benchmarks.md`, section 3):
+- `*-apps`: the same compiler/MPI/BLAS choices plus `hdf5` (parallel), `netcdf-c`, `netcdf-fortran`, `petsc`, `h5hut`, for WRF and
+  ECsim-X. **The order of `libs:` is the build order within the libraries**: `hdf5` before `netcdf-c` before `netcdf-fortran`;
+  `hdf5` before `h5hut`; the BLAS before `petsc`.
+- `*-specfem`: only parallel HDF5 **1.14.2**, because SPECFEM3D v4.1.1 fails with 1.14.3 and with 1.14.4 or newer.
+- `petsc` has an option `blas:` that must name the stack's BLAS (`options: {petsc: {blas: aocl-blis}}` in the AOCL stacks); it makes
+  the OpenBLAS and the AOCL builds of PETSc separate installations.
+- Recipes whose `sha256` is still empty (`petsc`, `h5hut`, `netcdf-c`, `netcdf-fortran`, `openmpi` 4.1.8) need
+  `--trust-first-use` once; pin the hash it prints.
+
 ```bash
 hpc sw check                          # validate all stacks/recipes
 hpc sw plan --stack S                 # what is installed / missing
@@ -74,6 +84,10 @@ module load stack/S                   # interactive use (also: compiler/MPI/libr
 | `MPICC MPICXX MPIFC MPIRUN`, `MPI_HOME`, `HPC_MPI_NAME` | MPI (only if the stack has one) |
 | `HPC_BLAS_CFLAGS HPC_BLAS_LIBS HPC_LAPACK_LIBS HPC_BLAS_NAME` | BLAS/LAPACK link line |
 | `HPC_FFT_CFLAGS HPC_FFT_LIBS HPC_FFT_NAME` | FFT link line |
+| `HPC_HDF5_ROOT HPC_HDF5_CFLAGS HPC_HDF5_LIBS HPC_HDF5_FLIBS`, `HDF5_ROOT` | HDF5 prefix and C / Fortran link lines (parallel when the stack has an MPI) |
+| `HPC_NETCDF_ROOT HPC_NETCDF_CFLAGS HPC_NETCDF_LIBS`, `NETCDF` | one prefix holding NetCDF-C and NetCDF-Fortran (what WRF's `configure` expects) |
+| `HPC_PETSC_ROOT`, `PETSC_DIR` (`PETSC_ARCH` empty: prefix install) | PETSc |
+| `HPC_H5HUT_ROOT`, `H5HUT_HOME`, `H5HUT_DIR` | H5hut |
 | `HPC_STACK`, `HPC_STACK_CLASS` | identity of the stack |
 
 Do not hard-code library names in a benchmark; use these. Add a new variable by setting it in the recipes that provide it.

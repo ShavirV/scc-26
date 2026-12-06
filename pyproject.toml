@@ -17,6 +17,8 @@ ignore = ["S603", "S607", "S101", "UP007"]
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S"]
 "scripts/*" = ["E501", "S"]
+# benchmark helper scripts: some are the organisers' files kept close to verbatim; none is part of the framework
+"benchmarks/*" = ["E501", "S", "UP031", "I001", "E402"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

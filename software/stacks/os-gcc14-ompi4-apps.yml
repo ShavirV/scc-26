@@ -1,0 +1,8 @@
+---
+name: os-gcc14-ompi4-apps
+class: open
+description: "Applications, open source: as os-gcc14-ompi5-apps with OpenMPI 4.1.8 (the organisers' tested WRF MPI)"
+compiler: gcc@14
+profile: znver5
+mpi: openmpi@4.1.8
+libs: [openblas@0.3.28, fftw@3.3.10, hdf5@1.14.6, netcdf-c@4.9.3, netcdf-fortran@4.6.2, petsc@3.22.2, h5hut@2.0.0rc7]

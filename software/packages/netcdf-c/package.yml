@@ -1,0 +1,22 @@
+---
+# NetCDF-C with NetCDF-4/HDF5 support (WRF requires it). Must come after hdf5 in a stack's `libs:`.
+# No DAP/byterange (no libcurl needed), no tests. Built in the dev container (GCC 13 + Open MPI 4.1) from the git tag v4.9.3 after
+# autoreconf, because the release host was unreachable there: the release tarball below is therefore still unpinned.
+name: netcdf-c
+kind: library
+provides: []                # the `netcdf` capability is provided by netcdf-fortran, which completes the pair
+requires: {compiler: true, mpi: optional}
+versions:
+  "4.9.3":
+    url: https://downloads.unidata.ucar.edu/netcdf-c/4.9.3/netcdf-c-4.9.3.tar.gz
+    sha256: ""              # not verified yet: `hpc sw fetch --trust-first-use` prints it, then pin here
+env:
+  setenv:
+    NETCDF_C_ROOT: "{prefix}"
+  prepend_path:
+    PATH: "{prefix}/bin"
+    LD_LIBRARY_PATH: "{prefix}/lib"
+    LIBRARY_PATH: "{prefix}/lib"
+    CPATH: "{prefix}/include"
+    PKG_CONFIG_PATH: "{prefix}/lib/pkgconfig"
+    CMAKE_PREFIX_PATH: "{prefix}"

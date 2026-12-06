@@ -3,3 +3,6 @@ UseDNS no
 MaxStartups 100:30:200
 MaxSessions 100
 ClientAliveInterval 60
+{% if ssh_x11_forwarding | default(true) %}
+X11Forwarding yes
+{% endif %}

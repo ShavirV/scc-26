@@ -1,1 +1,3 @@
 shell=bash
+# benchmark scripts source ../_shared/*.sh through $HPC_BENCH_DIR, which shellcheck cannot resolve
+disable=SC1091

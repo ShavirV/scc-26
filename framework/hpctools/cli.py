@@ -124,6 +124,10 @@ def cmd_hw(a):
     print(json.dumps(hw.detect(full=a.full), indent=2))
 
 
+def cmd_hw_snapshot(_a):
+    print(json.dumps(hw.snapshot(), indent=2))
+
+
 # --------------------------------------------------------------------------- bench
 def cmd_bench_list(_a):
     for n in B.list_benchmarks():
@@ -175,7 +179,12 @@ def cmd_bench_stacks(a):
 
 def _stacks_for(a, b) -> list[S.Stack]:
     if a.all_stacks:
-        return B.resolve_stacks(b, only_ready=True)
+        stacks = B.resolve_stacks(b, only_ready=True)
+        globs = getattr(a, "stacks", None) or []
+        if globs:
+            import fnmatch
+            stacks = [s for s in stacks if any(fnmatch.fnmatch(s.name, g) for g in globs)]
+        return stacks
     if not a.stack:
         raise HpcError("give --stack NAME or --all-stacks")
     return [B.get_stack_for(b, a.stack)]
@@ -190,11 +199,45 @@ def cmd_bench_build(a):
 def cmd_bench_run(a):
     b = B.load_benchmark(a.name)
     args = _kv(a.arg)
-    for s in _stacks_for(a, b):
-        rdir = B.prepare_run(b, s, a.preset, args, a.tag)
-        script = B.job_script(b, s, a.preset, rdir, args)
-        job = B.submit(script, local=a.local, wait=a.wait)
-        print(f"submitted {b.name} {s.name} {a.preset}: job {job}  results -> {rdir}")
+    for _ in range(max(1, a.repeat)):
+        for s in _stacks_for(a, b):
+            rdir = B.prepare_run(b, s, a.preset, args, a.tag)
+            script = B.job_script(b, s, a.preset, rdir, args)
+            job = B.submit(script, local=a.local, wait=a.wait)
+            print(f"submitted {b.name} {s.name} {a.preset}: job {job}  results -> {rdir}")
+
+
+def cmd_bench_experiment(a):
+    """Build -> run (repeated, one job at a time) -> compare, over every compatible built stack."""
+    b = B.load_benchmark(a.name)
+    a.all_stacks = True
+    stacks = _stacks_for(a, b)
+    if not stacks:
+        raise HpcError(f"no compatible, installed stack for {b.name} (see `hpc bench stacks {b.name}`)")
+    args = _kv(a.arg)
+    failed = []
+    for s in stacks:
+        try:
+            B.build(b, s, _jobs(a), False, a.trust_first_use)
+        except HpcError as exc:
+            print(f"[fail]  {b.name} on {s.name}: {exc}")
+            failed.append(s.name)
+    for rep in range(max(1, a.repeat)):
+        for s in stacks:
+            if s.name in failed:
+                continue
+            rdir = B.prepare_run(b, s, a.preset, args, a.tag)
+            script = B.job_script(b, s, a.preset, rdir, args)
+            job = B.submit(script, local=a.local, wait=True)     # sequential: runs never disturb each other
+            print(f"[run {rep + 1}/{a.repeat}] {b.name} {s.name} {a.preset}: job {job}  results -> {rdir}")
+    text = results.compare(a.name, a.preset, None, False)
+    print(text)
+    if a.report:
+        Path(a.report).write_text(text)
+    if failed:
+        print(f"build failed for: {', '.join(failed)}")
+        return 1
+    return 0
 
 
 def cmd_bench_finalize(a):
@@ -216,7 +259,8 @@ def cmd_bench_collect(a):
         print(f"{r['run_id']:28} {r['stack']:30} {r['preset']:14} "
               f"{'valid  ' if r['valid'] else 'INVALID'} {pm}={r['metrics'].get(pm)}")
     if a.export:
-        Path(a.export).write_text(json.dumps(rows, indent=2))
+        as_csv = a.export.endswith(".csv")
+        Path(a.export).write_text(results.to_csv(rows) if as_csv else json.dumps(rows, indent=2))
         print(f"{len(rows)} result(s) exported to {a.export}")
 
 
@@ -258,6 +302,8 @@ def build_parser() -> argparse.ArgumentParser:
     d = h.add_parser("detect", help="print CPU/NUMA/memory/governor facts as JSON")
     d.add_argument("--full", action="store_true", help="include lscpu/numactl/dmidecode/lstopo dumps")
     d.set_defaults(fn=cmd_hw)
+    h.add_parser("snapshot", help="print CPU MHz/temperature/load right now as JSON").set_defaults(
+        fn=cmd_hw_snapshot)
 
     bn = sub.add_parser("bench", help="benchmarks").add_subparsers(dest="cmd", required=True)
     bn.add_parser("list").set_defaults(fn=cmd_bench_list)
@@ -285,13 +331,28 @@ def build_parser() -> argparse.ArgumentParser:
             sp.add_argument("--tag", default="")
             sp.add_argument("--local", action="store_true", help="run directly, no Slurm")
             sp.add_argument("--wait", action="store_true", help="block until the job ends")
+            sp.add_argument("--repeat", type=int, default=1, help="submit each configuration N times")
+            sp.add_argument("--stacks", action="append", help="with --all-stacks: only stacks matching GLOB")
         sp.set_defaults(fn=fn)
+    ex = bn.add_parser("experiment",
+                       help="build + run (sequentially, repeated) + compare over all compatible stacks")
+    ex.add_argument("name")
+    ex.add_argument("--preset", required=True)
+    ex.add_argument("--stacks", action="append", help="only stacks matching this glob (repeatable)")
+    ex.add_argument("--repeat", type=int, default=3, help="runs per stack (default 3)")
+    ex.add_argument("--arg", action="append", help="KEY=VALUE -> HPC_ARG_KEY")
+    ex.add_argument("--tag", default="")
+    ex.add_argument("--local", action="store_true", help="run directly, no Slurm")
+    ex.add_argument("-j", "--jobs", type=int)
+    ex.add_argument("--trust-first-use", action="store_true")
+    ex.add_argument("--report", help="also write the comparison table to this markdown file")
+    ex.set_defaults(fn=cmd_bench_experiment)
     f = bn.add_parser("finalize", help="(internal) parse results of a finished run")
     f.add_argument("run_dir")
     f.set_defaults(fn=cmd_bench_finalize)
     col = bn.add_parser("collect", help="list recorded runs")
     col.add_argument("name")
-    col.add_argument("--export", help="write all results to a JSON file")
+    col.add_argument("--export", help="write all results to a file (.csv = flat table, anything else = JSON)")
     col.set_defaults(fn=cmd_bench_collect)
     cmp_ = bn.add_parser("compare", help="rank stacks for a benchmark")
     cmp_.add_argument("name")

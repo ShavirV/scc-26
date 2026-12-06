@@ -1,0 +1,91 @@
+---
+name: llamacpp
+description: "Nationals: llama.cpp v0.6.0 (llama-bench, llama-batched-bench, perplexity, llama-server over the cluster)."
+needs: [c, cxx]
+class: any
+stacks:
+  allow: []
+  deny: ["vm-*", "*-apps*", "*-specfem*", "*-mpich*", "*-ompi4*"]   # no MPI, no HDF5: stacks differing only in those are duplicates
+build: {script: build.sh}
+link_check: {enforce: false}    # BLAS is optional here (bin-blas only); the default binaries must NOT need one
+run:
+  script: run.sh
+  presets:
+    smoke:                  # no model needed: checks that every tool starts and reports the pinned version
+      nodes: 1
+      ntasks_per_node: 1
+      cpus_per_task: 2
+      time: "00:05:00"
+      args: {MODE: version}
+    t1-a:                   # Test 1: llama-bench, 1024 prompt tokens, 0 generated
+      nodes: 1
+      ntasks_per_node: 1
+      cpus_per_task: 16
+      partition: workers
+      exclusive: true
+      time: "01:00:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {MODE: bench, NPROMPT: 1024, NGEN: 0}
+    t1-b:                   # Test 1: llama-bench, 0 prompt tokens, 256 generated
+      nodes: 1
+      ntasks_per_node: 1
+      cpus_per_task: 16
+      partition: workers
+      exclusive: true
+      time: "01:00:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {MODE: bench, NPROMPT: 0, NGEN: 256}
+    t2-a:                   # Test 2: llama-batched-bench, 512 prompt tokens, 256 generated per sequence
+      nodes: 1
+      ntasks_per_node: 1
+      cpus_per_task: 16
+      partition: workers
+      exclusive: true
+      time: "02:00:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {MODE: batched, NPP: 512, NTG: 256, NPL: "1,2,4,8,16"}
+    t2-b:                   # Test 2: 4096 prompt tokens, 256 generated per sequence
+      nodes: 1
+      ntasks_per_node: 1
+      cpus_per_task: 16
+      partition: workers
+      exclusive: true
+      time: "04:00:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {MODE: batched, NPP: 4096, NTG: 256, NPL: "1,2,4,8"}
+    ppl:                    # the quality gate of tests 1 and 2: -c 512 --chunks 64 on the evaluation text
+      nodes: 1
+      ntasks_per_node: 1
+      cpus_per_task: 16
+      partition: workers
+      exclusive: true
+      time: "02:00:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {MODE: ppl}
+    t3-practice:            # Test 3 rehearsal: servers on all three nodes + balancer + our own 32-in-flight client
+      nodes: 3
+      ntasks_per_node: 1
+      cpus_per_task: 16
+      exclusive: true
+      time: "01:00:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {MODE: serve, CLIENT: practice}
+    t3-serve:               # Test 3 for the judges: servers + balancer stay up until HOLD_MIN passes or the job is cancelled
+      nodes: 3
+      ntasks_per_node: 1
+      cpus_per_task: 16
+      exclusive: true
+      time: "04:00:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {MODE: serve, CLIENT: none, HOLD_MIN: 200}
+validate: {script: validate.sh}
+metrics:
+  # one number per run, whatever the mode: t/s (bench, batched), requests/min (serve), quality factor (ppl), 1 (version)
+  - {name: score, file: stdout.txt, regex: '^SCORE=([0-9.eE+-]+)', unit: "t/s | req/min | factor", better: higher, primary: true}
+  - {name: bench_ts, file: stdout.txt, regex: '^BENCH_TS=([0-9.]+)', unit: t/s, better: higher}
+  - {name: batched_s_ts, file: stdout.txt, regex: '^BATCHED_S_TS=([0-9.]+)', unit: t/s, better: higher}
+  - {name: batched_best_b, file: stdout.txt, regex: '^BATCHED_BEST_B=([0-9]+)', unit: sequences, better: higher}
+  - {name: ppl, file: stdout.txt, regex: '^PPL=([0-9.]+)', unit: perplexity, better: lower}
+  - {name: req_per_min, file: stdout.txt, regex: '^REQ_PER_MIN=([0-9.]+)', unit: req/min, better: higher}
+  - {name: anls, file: stdout.txt, regex: '^ANLS=([0-9.]+)', unit: "0..1", better: higher}
+  - {name: failed_requests, file: stdout.txt, regex: '^FAILED=([0-9]+)', unit: requests, better: lower}

@@ -1,2 +1,3 @@
 ---
 ssh_strict_host_keys: false             # true = refuse unknown/changed host keys (known_hosts is populated either way)
+ssh_x11_forwarding: true                # MATLAB GUI over `ssh -X` (nationals MathWorks challenge); false removes the line

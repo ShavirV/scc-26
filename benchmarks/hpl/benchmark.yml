@@ -1,0 +1,63 @@
+---
+name: hpl
+description: "Nationals: High Performance Linpack 2.3 (Rmax in GFLOPS); one open-source and one AMD vendor (AOCC/AOCL) submission."
+needs: [c, mpi, blas]
+class: any                  # compare everything; submit the best `open` and the best `vendor` stack (see README)
+stacks:
+  allow: []
+  deny: ["vm-*", "*-apps*", "*-specfem*"]  # the application stacks carry the same MPI/BLAS as the plain ones: no extra information
+source:
+  url: https://www.netlib.org/benchmark/hpl/hpl-2.3.tar.gz
+  sha256: ""                # not verified yet: `hpc bench build hpl --stack S --trust-first-use` prints it, then pin here
+build: {script: build.sh}
+run:
+  script: run.sh
+  presets:
+    smoke:                  # < 1 min, checks the build and the launch line
+      nodes: 1
+      ntasks_per_node: 4
+      cpus_per_task: 1
+      time: "00:10:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {N: 8000, NB: 192}
+    single-node:            # one node, pure MPI: BLAS and NB tuning without the network
+      nodes: 1
+      ntasks_per_node: 16
+      cpus_per_task: 1
+      time: "02:00:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {N: 0, NB: 192, MEM_FRACTION: 0.80}
+    cluster-48x1:           # all three nodes, one rank per core
+      nodes: 3
+      ntasks_per_node: 16
+      cpus_per_task: 1
+      time: "04:00:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {N: 0, NB: 192, MEM_FRACTION: 0.80}
+    cluster-6x8:            # two ranks per node, 8 BLAS threads each (one rank per 8-core L3 domain)
+      nodes: 3
+      ntasks_per_node: 2
+      cpus_per_task: 8
+      time: "04:00:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {N: 0, NB: 192, MEM_FRACTION: 0.80}
+    cluster-3x16:           # one rank per node, 16 BLAS threads
+      nodes: 3
+      ntasks_per_node: 1
+      cpus_per_task: 16
+      time: "04:00:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {N: 0, NB: 192, MEM_FRACTION: 0.80}
+    workers-32x1:           # the two 128 GB nodes only: fewer cores, but N is not capped by the 64 GB head node
+      nodes: 2
+      ntasks_per_node: 16
+      cpus_per_task: 1
+      partition: workers
+      time: "04:00:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {N: 0, NB: 192, MEM_FRACTION: 0.80}
+validate: {script: validate.sh}
+metrics:
+  - {name: gflops, file: HPL.out, regex: '^W[RC]\S+\s+\d+\s+\d+\s+\d+\s+\d+\s+[0-9.]+\s+([0-9.eE+-]+)\s*$', unit: GFLOPS, better: higher, primary: true}
+  - {name: time_s, file: HPL.out, regex: '^W[RC]\S+\s+\d+\s+\d+\s+\d+\s+\d+\s+([0-9.]+)\s+[0-9.eE+-]+\s*$', unit: s, better: lower}
+  - {name: n, file: stdout.txt, regex: '^HPL_N=(\d+)', better: higher}

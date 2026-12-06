@@ -3,10 +3,24 @@
 Verified here = executed in the authoring sandbox (no Rocky 9.9, no cluster, no systemd, no Galaxy access).
 
 ## Verified
-- yamllint, ansible-lint (production profile), `--syntax-check` of every playbook, shellcheck, ruff, pytest (15 tests),
+- yamllint, ansible-lint (production profile), `--syntax-check` of every playbook, shellcheck, ruff, pytest (22 tests),
   `hpc sw check`, `hpc bench check`.
 - Framework logic offline: stack/recipe resolution, result parsing/ranking, link-check classification (incl. real `ldd`).
 - `mem-triad` compiled with GCC and ran (OpenMP); `mpi-pingpong` compiled with MPICH.
+
+## Nationals benchmark integration (added 2026-12-06)
+All nine challenges have a benchmark directory (ten directories: WRF has two). Per-benchmark status with the exact meaning of
+implemented / compiled / validated / performance-validated, the problems found and the outstanding work are in
+[`nationals-benchmarks.md`](nationals-benchmarks.md), sections 5 to 7. In short:
+- Compiled and smoke-validated in the authoring container: HPL, HPCG, SPECFEM3D (on HDF5 1.14.2), WRF `em_quarter_ss` build check,
+  llama.cpp (tools only, no model). Recipes built there: `hdf5`, `netcdf-c`, `netcdf-fortran`.
+- Compiled, run incomplete: IO500.
+- Written but never built (source hosts unreachable from the container): ECsim-X (+ `petsc`, `h5hut`), ExaHyPE 2, the WRF
+  CONUS case, MATLAB.
+- Nothing has run on the cluster, on Rocky 9, with GCC 14 or AOCC, under Slurm, or on more than one node.
+- Ansible changes of this integration (not applied anywhere): extra OS packages in `roles/hpc_software`
+  (`hpc_software_nationals_packages`) and `X11Forwarding yes` in `roles/ssh` (`ssh_x11_forwarding`). ansible-lint and
+  `--syntax-check` were NOT re-run for them (no Ansible in the container); yamllint passes.
 
 ## Not verified (needs the hardware or network)
 - `vm-testbed/create-vms-libvirt.sh` and `docs/dry-run-cachyos.md`: written for KVM/libvirt, never run (no KVM in the authoring sandbox). MR408i RAID menu names (`docs/sunday-guide.md` 3.5) come from general MegaRAID knowledge, not from an HPE manual.
@@ -38,5 +52,7 @@ NIC names (Sunday), venue address ranges (10.77.0.0/16 is an example), disk type
 
 ## Not implemented
 GPU roles (no GPUs in the BOM), Slurm accounting/slurmdbd (not needed for scoring; `AccountingStorageType=none`),
-Slurm exporter and CPU-frequency/temperature dashboards beyond what node_exporter exposes, hdf5/netcdf recipes, oneMKL
-recipe, IO500 storage setup.
+Slurm exporter and CPU-frequency/temperature dashboards beyond what node_exporter exposes (each benchmark run now records
+CPU MHz/temperature/load before and after in its `result.json`), oneMKL recipe (no nationals application needs it), IO500
+storage setup (team decision: `benchmarks/io500/README.md`), ParaView (SPECFEM3D and ExaHyPE 2 videos are made on a laptop or
+with a ParaView the team installs).

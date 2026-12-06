@@ -37,6 +37,20 @@ def _status(path: Path) -> int | None:
         return None
 
 
+def _number(path: Path) -> float | None:
+    try:
+        return float(path.read_text().strip())
+    except (OSError, ValueError):
+        return None
+
+
+def _json(path: Path) -> dict | None:
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+
+
 def finalize(rdir: Path) -> dict:
     meta = json.loads((rdir / "meta.json").read_text())
     b = load_benchmark(meta["benchmark"])
@@ -52,6 +66,8 @@ def finalize(rdir: Path) -> dict:
         and not (linkcheck == "failed" and enforce) and (primary is None or metrics.get(primary) is not None)
     result = {**meta, "run_exit_code": run_rc, "validation": validation,
               "linkcheck": linkcheck, "metrics": metrics, "primary_metric": primary, "valid": valid,
+              "wall_seconds": _number(rdir / "run.seconds"),
+              "system": {"before": _json(rdir / "sys-before.json"), "after": _json(rdir / "sys-after.json")},
               "slurm": {"job_id": os.environ.get("SLURM_JOB_ID"),
                         "nodelist": os.environ.get("SLURM_JOB_NODELIST")}}
     (rdir / "result.json").write_text(json.dumps(result, indent=2))
@@ -103,3 +119,24 @@ def compare(bench: str, preset: str | None = None, metric: str | None = None,
     if skipped:
         out += ["", f"_{skipped} invalid or incomplete runs excluded (use --include-invalid)._"]
     return "\n".join(out) + "\n"
+
+
+def to_csv(rows: list[dict]) -> str:
+    """Flat CSV of result records (one row per run; metrics become columns)."""
+    import csv
+    import io
+    metric_names = sorted({k for r in rows for k in r.get("metrics", {})})
+    cols = ["benchmark", "stack", "stack_class", "preset", "run_id", "tag", "valid", "validation",
+            "linkcheck", "run_exit_code", "wall_seconds", "primary_metric", "profile", "opt_flags",
+            "git_commit", "git_dirty",
+            "submitted_at", "user", "slurm_job_id", "nodelist", "components", "args"]
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(cols + metric_names)
+    for r in rows:
+        flat = {**r, "slurm_job_id": (r.get("slurm") or {}).get("job_id"),
+                "nodelist": (r.get("slurm") or {}).get("nodelist"),
+                "components": " ".join(r.get("components", [])),
+                "args": " ".join(f"{k}={v}" for k, v in sorted(r.get("args", {}).items()))}
+        w.writerow([flat.get(c, "") for c in cols] + [r.get("metrics", {}).get(m, "") for m in metric_names])
+    return buf.getvalue()

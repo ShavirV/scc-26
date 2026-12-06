@@ -1,0 +1,42 @@
+---
+name: io500
+description: "Nationals storage challenge: IO500 isc26_v2 with the organisers' config (bandwidth x IOPS score, SCC rules)."
+needs: [c, mpi]
+class: any
+stacks:
+  allow: []
+  deny: ["vm-*", "*-apps*", "*-specfem*", "*-blis", "vendor-*"]   # the disks are the bottleneck: one OpenMPI and one MPICH build are enough
+build: {script: build.sh}
+run:
+  script: run.sh
+  presets:
+    smoke:                  # the full organiser config (each phase stonewalls at 30 s), two nodes, 2 ranks each
+      nodes: 2
+      ntasks_per_node: 2
+      cpus_per_task: 1
+      time: "01:00:00"
+      args: {}
+    cluster-3x2:            # the shape of the organisers' example: 3 nodes x 2 ranks
+      nodes: 3
+      ntasks_per_node: 2
+      cpus_per_task: 1
+      time: "01:30:00"
+      args: {}
+    cluster-3x4:
+      nodes: 3
+      ntasks_per_node: 4
+      cpus_per_task: 1
+      time: "01:30:00"
+      args: {}
+    cluster-3x8:
+      nodes: 3
+      ntasks_per_node: 8
+      cpus_per_task: 1
+      time: "01:30:00"
+      args: {}
+validate: {script: validate.sh}
+link_check: {enforce: false}   # the helper tools in bin/ are not all MPI programs
+metrics:
+  - {name: score, file: stdout.txt, regex: '^\[SCORE\s*\] Bandwidth [0-9.]+ GiB/s : IOPS [0-9.]+ kiops : TOTAL ([0-9.]+)', unit: io500, better: higher, primary: true}
+  - {name: bandwidth_gibs, file: stdout.txt, regex: '^\[SCORE\s*\] Bandwidth ([0-9.]+) GiB/s', unit: GiB/s, better: higher}
+  - {name: iops_k, file: stdout.txt, regex: '^\[SCORE\s*\] Bandwidth [0-9.]+ GiB/s : IOPS ([0-9.]+) kiops', unit: kIOPS, better: higher}

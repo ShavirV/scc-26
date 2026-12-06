@@ -1,7 +1,7 @@
 ---
 - name: Build prerequisites
   ansible.builtin.dnf:
-    name: "{{ hpc_software_packages }}"
+    name: "{{ hpc_software_packages + hpc_software_nationals_packages }}"
     state: present
 
 - name: Shared software tree (head; exported over NFS)

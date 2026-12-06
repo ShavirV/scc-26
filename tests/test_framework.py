@@ -160,3 +160,78 @@ def test_failed_linkcheck_invalidates_result(tmp_path):
 def test_new_validation_benchmarks_load():
     for n in ("mem-triad", "mpi-pingpong"):
         assert B.check_manifest(B.load_benchmark(n)) == []
+
+
+# --------------------------------------------------------------------------- nationals integration
+NATIONALS = ("hpl", "hpcg", "io500", "specfem3d", "ecsim", "wrf-conus12km", "wrf-supercell", "llamacpp",
+             "exahype2", "matlab")
+
+
+def test_every_nationals_benchmark_is_integrated():
+    for n in NATIONALS:
+        b = B.load_benchmark(n)
+        assert B.check_manifest(b) == [], n
+        for f in ("build.sh", "run.sh", "validate.sh", "README.md"):
+            assert (b.path / f).is_file(), f"{n}/{f}"
+        assert "smoke" in b.presets or "check" in b.presets, f"{n}: no quick preset"
+        assert B.resolve_stacks(b), f"{n}: no compatible stack"
+
+
+def test_nationals_stack_selection():
+    def names(bench):
+        return {s.name for s in B.resolve_stacks(B.load_benchmark(bench))}
+    # WRF needs netcdf, ECsim-X needs petsc + h5hut: only the application stacks provide them
+    assert names("wrf-conus12km") and all("-apps" in n for n in names("wrf-conus12km"))
+    assert names("ecsim") and all("-apps" in n for n in names("ecsim"))
+    # SPECFEM3D v4.1.1 must not get HDF5 >= 1.14.4
+    for n in names("specfem3d"):
+        hdf5 = next(b for b in S.load_stack(n).builds if b.pkg.name == "hdf5")
+        assert hdf5.version == "1.14.2", n
+    # no duplicated work: benchmarks that use no application library skip the application stacks
+    assert not any("-apps" in n or "-specfem" in n for n in names("hpl") | names("hpcg") | names("llamacpp"))
+    # HPL keeps both result classes available (one open-source and one vendor submission)
+    assert {S.load_stack(n).klass for n in names("hpl")} == {"open", "vendor"}
+
+
+def test_build_plan_keeps_stack_library_order():
+    order = [b.pkg.name for b in S.plan([S.load_stack("os-gcc14-ompi5-apps")])]
+    assert order.index("gcc") < order.index("openmpi") < order.index("hdf5")
+    assert order.index("hdf5") < order.index("netcdf-c") < order.index("netcdf-fortran")
+    assert order.index("hdf5") < order.index("h5hut") and order.index("openblas") < order.index("petsc")
+
+
+def test_petsc_variant_follows_blas_option():
+    def petsc(stack):
+        return next(b for b in S.load_stack(stack).builds if b.pkg.name == "petsc")
+    assert petsc("os-gcc14-ompi5-apps").prefix != petsc("vendor-gcc14-ompi5-aocl-apps").prefix
+
+
+def test_repeated_runs_get_distinct_directories(tmp_path):
+    b = B.load_benchmark("blas-dgemm")
+    st = B.get_stack_for(b, "os-gcc14-openblas")
+    bd = B.build_dir(b, st)
+    bd.mkdir(parents=True)
+    (bd / ".stamp").write_text("x")
+    dirs = {B.prepare_run(b, st, "smoke", {}, "") for _ in range(3)}
+    assert len(dirs) == 3
+    meta = json.loads((next(iter(dirs)) / "meta.json").read_text())
+    assert meta["profile"] == "znver5" and "-march=znver5" in meta["opt_flags"]
+
+
+def test_csv_export_has_one_row_per_run_and_metric_columns():
+    rows = [{"benchmark": "hpl", "stack": "a", "preset": "p", "valid": True,
+             "metrics": {"gflops": 1.5, "n": 10}, "args": {"NB": "192"}, "components": ["gcc@14"],
+             "slurm": {"job_id": "7", "nodelist": "compute[1-2]"}},
+            {"benchmark": "hpl", "stack": "b", "preset": "p", "valid": False, "metrics": {"gflops": None}}]
+    lines = results.to_csv(rows).strip().splitlines()
+    assert len(lines) == 3
+    header = lines[0].split(",")
+    assert header[-2:] == ["gflops", "n"] and "wall_seconds" in header and "opt_flags" in header
+    assert "NB=192" in lines[1] and "compute[1-2]" in lines[1]
+
+
+def test_hw_snapshot_is_json_serialisable():
+    from hpctools import hw
+    snap = hw.snapshot()
+    json.dumps(snap)
+    assert "time" in snap or snap, "empty snapshot"

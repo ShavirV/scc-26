@@ -1,0 +1,8 @@
+---
+name: os-gcc14-mpich-apps
+class: open
+description: "Applications, open source: GCC 14 + MPICH 4.2 + OpenBLAS + FFTW + parallel HDF5 + NetCDF + PETSc + H5hut"
+compiler: gcc@14
+profile: znver5
+mpi: mpich@4.2.3
+libs: [openblas@0.3.28, fftw@3.3.10, hdf5@1.14.6, netcdf-c@4.9.3, netcdf-fortran@4.6.2, petsc@3.22.2, h5hut@2.0.0rc7]
