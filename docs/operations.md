@@ -63,3 +63,19 @@ Defaults are in `roles/tuning/defaults/main.yml`; every knob is independent. Exp
 | `tuning_sysctl` network buffers | memory use; htcp needs the module | remove the key, delete `/etc/sysctl.d/90-hpc.conf`, `sysctl --system` |
 Process affinity, OpenMP placement and MPI binding are per benchmark (`env:` in presets, `slurm-templates/`), not global.
 NPS/memory-interleave/C-states are BIOS settings: not automated (checklist in the open-questions file).
+
+## Nationals benchmarks (added later; not yet run on the cluster)
+Step by step: `docs/sunday-guide.md`, section 20. Overview and status: `docs/nationals-benchmarks.md`. Rules and options: `benchmarks/<name>/README.md`.
+```bash
+ansible-playbook playbooks/software.yml               # after every change in benchmarks/ or software/: nodes use /opt/hpc/repo
+hpc bench stacks <name>                               # stacks a benchmark can use (allow/deny + capabilities)
+hpc bench run <name> --stack S --preset P --arg KEY=VALUE --repeat 3
+hpc bench run <name> --all-stacks --stacks 'os-gcc14-*' --preset P
+hpc bench experiment <name> --preset P --repeat 3 --report report.md   # build + run sequentially + compare
+hpc bench collect <name> --export results.csv         # .csv = flat table, anything else = JSON
+hpc hw snapshot                                       # CPU MHz, temperature, load (also stored before/after every run)
+```
+Every run gets its own directory (`<preset>-<run id>`), so nothing is overwritten; `result.json` also records the stack's profile
+and optimisation flags, the wall time and the two hardware snapshots.
+Inputs that must be downloaded once on the head: `benchmarks/llamacpp/fetch-models.sh` (12 GB), `benchmarks/wrf-conus12km/prepare-input.sh`
+(3 GB); both land in `/opt/hpc/cache/data`. MATLAB is installed per node with `benchmarks/matlab/install.sh`.

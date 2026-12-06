@@ -39,6 +39,8 @@ hpc bench compare X           -> ranking table (markdown)
 | `/opt/hpc/cache/sources`, `/opt/hpc/cache/vendor` | source tarballs (sha256-pinned) / licence-gated vendor archives; copy the cache to work offline |
 | `/opt/hpc/repo` | synced copy of `bin framework software benchmarks` used by Ansible-driven builds |
 | `~/hpc-work/{build,results}` (`$HPC_WORK`) | per-user benchmark builds and results (NFS home, visible on all nodes) |
+| `/opt/hpc/cache/data/<benchmark>`, `/opt/hpc/cache/venv/<name>` | benchmark input data (models, WRF case) and Python environments for checks/figures |
+| `benchmarks/_shared/` | shell helpers sourced by the nationals benchmarks (`lib.sh`, `wrf-build.sh`) |
 
 ## Design decisions
 

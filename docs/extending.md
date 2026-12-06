@@ -26,3 +26,12 @@ Dashboards: add a JSON file to `roles/grafana/files/`, run `--tags grafana`.
 ## Tune the OS
 Everything is a variable of the `tuning` role (`tuning_smt`, `tuning_thp`, `tuning_kernel_args`, `tuning_sysctl`, ...).
 Change in `group_vars`, run `--tags tuning`; record the setting in the result notes (`--tag`) when benchmarking it.
+
+## Add a benchmark
+`hpc bench new <name>` copies `benchmarks/_template`; the contract is in `docs/benchmark-interface.md`. Shared shell helpers (MPI launch
+line, thread environment, pinned git checkouts, timing) are in `benchmarks/_shared/lib.sh`; the ten nationals benchmarks are worked
+examples. Run `hpc bench check`, then `ansible-playbook playbooks/software.yml` so the nodes get the new directory.
+
+## Add an application library stack
+The `*-apps` stacks (HDF5, NetCDF, PETSc, H5hut) and `*-specfem` stacks (HDF5 1.14.2) show the pattern: a stack lists `libs:` in
+dependency order and benchmarks select stacks by capability (`needs: [hdf5, netcdf, petsc, ...]`) plus `stacks: {allow, deny}` globs.
