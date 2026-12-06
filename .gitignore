@@ -1,0 +1,18 @@
+# Secrets and local overrides (this repo has no security requirements, but keep passwords out of git)
+inventories/*/group_vars/*/vault.yml
+inventories/*/host_vars/*.local.yml
+.vault_pass
+*.retry
+# Tooling
+.ansible/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+# Cluster-side state that must never be committed
+hpc-work/
+results/
+cache/
+*.tar
+*.tar.gz
+*.tar.bz2
+*.rpm

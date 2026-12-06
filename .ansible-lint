@@ -1,0 +1,10 @@
+---
+profile: moderate
+exclude_paths:
+  - .github/
+  - .ansible/
+  - benchmarks/
+  - software/
+skip_list:
+  - meta-no-info          # roles are internal, not published to Galaxy
+  - role-name[path]

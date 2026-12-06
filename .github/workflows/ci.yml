@@ -1,0 +1,52 @@
+---
+name: CI
+# Static checks only: nothing here needs access to the cluster.
+on:
+  push:
+  pull_request:
+
+jobs:
+  yaml:
+    name: YAML lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install yamllint
+      - run: yamllint .
+
+  ansible:
+    name: Ansible syntax + lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt
+      - run: ansible-galaxy collection install -r requirements.yml
+      - name: Syntax check every playbook
+        run: |
+          for p in playbooks/*.yml; do ansible-playbook "$p" --syntax-check; done
+      - run: ansible-lint
+
+  shell:
+    name: ShellCheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: find . \( -name '*.sh' -o -name '*.sbatch' \) -not -path './.git/*' -print0 | xargs -0 shellcheck
+
+  python:
+    name: Python lint + framework tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install ruff pytest pyyaml
+      - run: ruff check .
+      - run: python -m pytest -q
+      - name: Validate stacks, recipes and benchmark manifests
+        run: |
+          python bin/hpc sw check
+          python bin/hpc bench check
