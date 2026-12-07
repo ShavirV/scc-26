@@ -1,5 +1,5 @@
 ---
-name: os-gcc14-ompi5-apps 
+name: os-gcc14-ompi5-apps
 class: open
 description: "Applications, open source: GCC 14 + OpenMPI 5 + OpenBLAS + FFTW + parallel HDF5 + NetCDF + PETSc + H5hut"
 compiler: gcc@14
