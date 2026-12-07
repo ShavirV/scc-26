@@ -1,11 +1,11 @@
 ---
 cluster_ip: 10.77.0.1
 # NIC name of the port cabled to each peer (python3 scripts/discover-links.py auto)
-network_mesh_ports: {compute1: ens1f1p1, compute2: ens1f0np0}
+network_mesh_ports: {compute1: ens1f1np1, compute2: ens1f0np0}
 network_wan_ifname: ens21f0         # uplink port (DHCP from the venue; configure it in the OS installer)
 # Hardware per the organiser BOM (authoritative; team received upgrades/swaps, so re-verify): 1 socket x EPYC 9135 (16C),
 # RAM 64 GB (2 x 32 GB DDR5-6400 per BOM).
 # `slurmd -C` after install gives the exact RealMemory.
 slurm_sockets: 1
 slurm_cores_per_socket: 16
-slurm_real_memory_mb: null              # REQUIRED: set from `slurmd -C` on the installed node
+slurm_real_memory_mb: 63833              # REQUIRED: set from `slurmd -C` on the installed node

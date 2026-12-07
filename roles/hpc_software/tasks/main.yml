@@ -40,7 +40,7 @@
 
 - name: Download sources into the shared cache (offline-capable afterwards)
   ansible.builtin.command: >-
-    hpc sw fetch {% for s in software_stacks %}--stack {{ s }} {% endfor %}
+    /usr/local/bin/hpc sw fetch {% for s in software_stacks %}--stack {{ s }} {% endfor %}
     {{ '--trust-first-use' if hpc_software_trust_first_use | bool else '' }}
   become: true
   become_user: "{{ hpc_software_owner }}"
@@ -51,7 +51,7 @@
 
 - name: Build and install software stacks
   ansible.builtin.command: >-
-    hpc sw build {% for s in software_stacks %}--stack {{ s }} {% endfor %}
+    /usr/local/bin/hpc sw build {% for s in software_stacks %}--stack {{ s }} {% endfor %}
     {{ '--trust-first-use' if hpc_software_trust_first_use | bool else '' }}
   become: true
   become_user: "{{ hpc_software_owner }}"

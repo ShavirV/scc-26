@@ -76,3 +76,4 @@ slurm_partition: compute
 hpc_software_trust_first_use: true
 software_stacks:
   - os-gcc14-openblas
+network_dns: [8.8.8.8, 8.8.4.4]

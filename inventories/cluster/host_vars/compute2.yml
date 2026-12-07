@@ -7,4 +7,4 @@ network_mesh_ports: {headnode: ens21f0np0, compute1: ens21f1np1}
 # `slurmd -C` after install gives the exact RealMemory.
 slurm_sockets: 1
 slurm_cores_per_socket: 16
-slurm_real_memory_mb: null              # REQUIRED: set from `slurmd -C` on the installed node
+slurm_real_memory_mb: 128090              # REQUIRED: set from `slurmd -C` on the installed node

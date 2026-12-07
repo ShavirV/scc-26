@@ -45,6 +45,10 @@ build_variant() {       # $1 = variant name, $2 = HPCG_OPTS, $3 = extra flags
     cp "$HPC_SRC_DIR/setup/Make.hpc_$1" "$HPC_INSTALL_DIR/"
 }
 
+# GCC >= 9 no longer treats const variables as shared, so the `default(none)` pragmas of HPCG 3.1 do not compile with -fopenmp.
+# Dropping the clause changes no arithmetic; mention it in the submission README.
+sed -i "s/ default(none)//" "$HPC_SRC_DIR"/src/*.cpp
+
 # No -ffast-math: the result must stay a standard double-precision run that HPCG itself reports as VALID.
 build_variant mpi "-DHPCG_NO_OPENMP" ""
 build_variant omp "" "-fopenmp"
