@@ -47,6 +47,7 @@ hpc_software_nationals_packages:
   - tcsh                    # WRF: configure/compile are csh scripts
   - perl                    # WRF registry and build tools
   - time                    # /usr/bin/time -v: peak memory per node (ExaHyPE 2 submission table)
+  - python3.12              # ExaHyPE 2 / Peano generators need Python >= 3.10 (Rocky 9's python3 is 3.9)
   - git                     # benchmarks pinned to a tag/commit are cloned (llama.cpp, IO500, SPECFEM3D, ECsim-X, Peano)
   - wget
   - unzip

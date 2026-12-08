@@ -31,12 +31,21 @@ for p in "$HPC_BENCH_DIR"/patches/*.patch; do
     applied+=("$(basename "$p")")
 done
 
-python3 -m venv "$HPC_INSTALL_DIR/venv"
+# Peano's generators use `match` statements: Python >= 3.10 (Rocky 9's python3 is 3.9: `sudo dnf install python3.12`).
+PYTHON=${PYTHON:-python3.12}
+command -v "$PYTHON" >/dev/null || { echo "need $PYTHON (>= 3.10) for Peano: sudo dnf install python3.12" >&2; exit 1; }
+"$PYTHON" -m venv "$HPC_INSTALL_DIR/venv"
 py="$HPC_INSTALL_DIR/venv/bin/python"
 "$py" -m pip install --quiet --upgrade pip
 "$py" -m pip install --quiet -r "$tree/requirements.txt"
 "$py" -m pip install --quiet vtk
 "$py" -m pip freeze > "$HPC_INSTALL_DIR/python-packages.txt"
+
+# Python side of Peano, set BEFORE the core build (README: "export the path and continue on"): `peano4` is in src/, the
+# ExaHyPE generators in python/. The venv goes first on PATH so a bare `python3` in Peano's Makefiles is it.
+export PYTHONPATH="$tree/python:$tree/src${PYTHONPATH:+:$PYTHONPATH}"
+export VIRTUAL_ENV="$HPC_INSTALL_DIR/venv" PATH="$HPC_INSTALL_DIR/venv/bin:$PATH"
+"$py" -c 'import peano4.api, exahype2' || { echo "Peano's python packages are not importable (PYTHONPATH=$PYTHONPATH)" >&2; exit 1; }
 
 # shellcheck disable=SC2086  # EXAHYPE_CMAKE is intentionally word-split
 cmake -S "$tree" -B "$tree/build" -DCMAKE_BUILD_TYPE=Release -DENABLE_EXAHYPE=ON -DENABLE_BLOCKSTRUCTURED=ON \
@@ -45,7 +54,6 @@ cmake -S "$tree" -B "$tree/build" -DCMAKE_BUILD_TYPE=Release -DENABLE_EXAHYPE=ON
 cmake --build "$tree/build" -j "$HPC_JOBS"
 
 export PEANO_CMAKE_BUILD_DIR="$tree/build"
-export PYTHONPATH="$tree/python:$tree/src${PYTHONPATH:+:$PYTHONPATH}"
 dir="$tree/applications/exahype2/ccz4"
 
 # generate_app <name> <executable-name> <extra generator arguments...>

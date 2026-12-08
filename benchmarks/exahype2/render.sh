@@ -11,5 +11,5 @@ tree="$inst/Peano"
 cd "$rdir"
 main=$(find . -maxdepth 2 -name 'solution*.peano-patch-file' ! -name '*-tree-*' | head -n1)
 [ -n "$main" ] || { echo "no solution.peano-patch-file under $rdir"; exit 1; }
-PYTHONPATH="$tree/python" "$inst/venv/bin/python" -m tarch.plotter.api.render "$main" --filter-fine-grid --split-unknowns -j "$(nproc)"
+PYTHONPATH="$tree/python:$tree/src" "$inst/venv/bin/python" -m tarch.plotter.api.render "$main" --filter-fine-grid --split-unknowns -j "$(nproc)"
 find . -name '*.pvd' | head

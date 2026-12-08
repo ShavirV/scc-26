@@ -27,12 +27,22 @@ for p in "$HPC_BENCH_DIR"/patches/*.patch; do
     applied+=("$(basename "$p")")
 done
 
-python3 -m venv "$HPC_INSTALL_DIR/venv"
+# Peano's generators use `match` statements: Python >= 3.10 (the README's "3.9" is wrong for this commit; Rocky 9's
+# default python3 is 3.9: `sudo dnf install python3.12`). Override with PYTHON=python3.11 etc.
+PYTHON=${PYTHON:-python3.12}
+command -v "$PYTHON" >/dev/null || { echo "need $PYTHON (>= 3.10) for Peano: sudo dnf install python3.12" >&2; exit 1; }
+"$PYTHON" -m venv "$HPC_INSTALL_DIR/venv"
 py="$HPC_INSTALL_DIR/venv/bin/python"
 "$py" -m pip install --quiet --upgrade pip
 "$py" -m pip install --quiet -r "$tree/requirements.txt"
 "$py" -m pip install --quiet vtk
 "$py" -m pip freeze > "$HPC_INSTALL_DIR/python-packages.txt"
+
+# The Python side of Peano, set BEFORE the core build (README: "export the path and continue on"): the `peano4` package is
+# in src/, the ExaHyPE generators in python/. The venv goes first on PATH so a bare `python3` in Peano's Makefiles is it.
+export PYTHONPATH="$tree/python:$tree/src${PYTHONPATH:+:$PYTHONPATH}"
+export VIRTUAL_ENV="$HPC_INSTALL_DIR/venv" PATH="$HPC_INSTALL_DIR/venv/bin:$PATH"
+"$py" -c 'import peano4.api, exahype2' || { echo "Peano's python packages are not importable (PYTHONPATH=$PYTHONPATH)" >&2; exit 1; }
 
 # Core libraries. autotools (README option A) is the default: it built cleanly on the head node. EXAHYPE_BUILD=cmake selects option B.
 mode=${EXAHYPE_BUILD:-autotools}
@@ -51,9 +61,6 @@ else
           CXX="$CXX" CC="$CC" CXXFLAGS="$cxxflags" LDFLAGS="-fopenmp" ${EXAHYPE_CONFIGURE:-}
       make -j "$HPC_JOBS" )
 fi
-
-# The Python side of Peano: the `peano4` package lives in src/, the ExaHyPE generators in python/ (both are needed).
-export PYTHONPATH="$tree/python:$tree/src${PYTHONPATH:+:$PYTHONPATH}"
 
 # generate_app <name> <point-explosion.py arguments...>: generate in place, run make, keep the result under apps/<name>
 generate_app() {
