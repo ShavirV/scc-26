@@ -3,6 +3,11 @@
 # solution/. No reference solution is published, so numerical agreement cannot be checked here.
 n=$(sed -n 's/^SNAPSHOT_FILES=//p' stdout.txt | tail -n1)
 [ "${n:-0}" -ge 1 ] || { echo "no Peano patch files were written"; exit 1; }
+# Peano's own log lines have the form "<n> <hh:mm:ss> rank:<r> core:<c> error <where> <message>"
+if grep -q -E 'rank:[0-9]+ +core:[0-9]+ +error ' stdout.txt stderr.txt 2>/dev/null; then
+    echo "Peano logged errors:"; grep -h -E 'rank:[0-9]+ +core:[0-9]+ +error ' stdout.txt stderr.txt | head -n 3
+    exit 1
+fi
 if grep -q -i -E 'segmentation fault|terminate called|MPI_ABORT|assertion' stdout.txt stderr.txt 2>/dev/null; then
     grep -i -n -E 'segmentation fault|terminate called|MPI_ABORT|assertion' stdout.txt stderr.txt | head -n 5
     exit 1

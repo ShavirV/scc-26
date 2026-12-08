@@ -13,6 +13,9 @@ hpc_thread_env
 export OMP_PLACES=${HPC_ARG_PLACES:-cores} OMP_PROC_BIND=${HPC_ARG_BIND:-close}
 [ "$(hpc_ranks)" -eq 1 ] || { echo "$bench is a single-process benchmark: use a preset with one task" >&2; exit 2; }
 mkdir -p rss
+# Peano writes its patch files into ./solution/ but does not create it: without it the first snapshot fails with
+# "have not been able to open file solution/solution-Acoustic.peano-patch-file" and the run aborts after a second.
+mkdir -p solution
 cat > rss-wrap.sh <<'W'
 #!/bin/bash
 /usr/bin/time -f '%M' -o "rss/$(hostname).$$" "$@"

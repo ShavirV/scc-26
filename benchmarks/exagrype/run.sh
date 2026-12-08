@@ -12,6 +12,7 @@ hpc_thread_env
 export OMP_PLACES=${HPC_ARG_PLACES:-cores} OMP_PROC_BIND=${HPC_ARG_BIND:-close}
 ranks=$(hpc_ranks)
 mkdir -p rss
+mkdir -p solution            # Peano writes patch files into ./solution/ and does not create it (see exahype2/run.sh)
 cat > rss-wrap.sh <<'W'
 #!/bin/bash
 /usr/bin/time -f '%M' -o "rss/$(hostname).$$" "$@"
