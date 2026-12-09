@@ -290,20 +290,27 @@ def descriptors(stack: Stack, upto: Build | None = None) -> list[dict]:
     return out
 
 
+def compiler_family(stack: Stack) -> str:
+    comp = stack.build_of_kind("compiler")
+    return comp.pkg.version(comp.version).get("family") or comp.pkg.meta.get("family")
+
+
+def opt_flags(stack: Stack) -> str:
+    """The stack's optimisation flags (HPC_OPT_FLAGS); needs nothing installed."""
+    prof = load_profiles()[stack.meta.get("profile", "generic")]
+    return prof.get(compiler_family(stack), prof.get("gcc", "-O2"))
+
+
 def stack_env(stack: Stack, base: dict[str, str] | None = None, upto: Build | None = None) -> dict[str, str]:
     """Environment equivalent to loading the stack module."""
     descs = descriptors(stack, upto)
     env = apply_env(dict(os.environ) if base is None else base, descs)
-    comp = stack.build_of_kind("compiler")
-    profiles = load_profiles()
-    prof = profiles[stack.meta.get("profile", "generic")]
-    family = comp.pkg.version(comp.version).get("family") or comp.pkg.meta.get("family")
     env.update({
         "HPC_STACK": stack.name,
         "HPC_STACK_CLASS": stack.klass,
         "HPC_PROFILE": stack.meta.get("profile", "generic"),
-        "HPC_COMPILER_FAMILY": family,
-        "HPC_OPT_FLAGS": prof.get(family, prof.get("gcc", "-O2")),
+        "HPC_COMPILER_FAMILY": compiler_family(stack),
+        "HPC_OPT_FLAGS": opt_flags(stack),
     })
     return env
 
@@ -362,7 +369,9 @@ def plan(stacks: list[Stack]) -> list[Build]:
     for s in stacks:
         for b in s.builds:
             seen.setdefault(b.key, b)
-    return sorted(seen.values(), key=lambda b: (KIND_ORDER[b.pkg.kind], b.key))
+    # Stable sort by kind only: inside a kind the order written in the stack file is kept, because a library
+    # may depend on an earlier one (hdf5 -> netcdf-c -> netcdf-fortran, hdf5 -> h5hut, openblas -> petsc).
+    return sorted(seen.values(), key=lambda b: KIND_ORDER[b.pkg.kind])
 
 
 def _extract(archive: Path, dest: Path) -> Path:

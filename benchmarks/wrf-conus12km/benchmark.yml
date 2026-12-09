@@ -1,0 +1,70 @@
+---
+name: wrf-conus12km
+description: "Nationals WRF benchmark 1: WRF v4.7.1 em_real, NCAR CONUS 12 km case (425 x 300, 600 steps of 72 s)."
+needs: [c, fortran, mpi, netcdf]
+class: any
+stacks: {allow: [], deny: []}
+source:
+  # the release asset, NOT archive/refs/tags/v4.7.1.tar.gz: only this one contains the NoahMP submodule
+  url: https://github.com/wrf-model/WRF/releases/download/v4.7.1/v4.7.1.tar.gz
+  filename: WRF-v4.7.1-release.tar.gz
+  sha256: 11186188b033d26332e31769c1f7aff9349406920a7f72eeb256d5881f7223f4
+build: {script: build.sh}
+link_check: {enabled: false}   # no BLAS/FFT is linked, and the executables live in <variant>/main, not bin/
+run:
+  script: run.sh
+  presets:
+    smoke:                  # NOT a competition run: 10 simulated minutes to check build, input and launch
+      nodes: 1
+      ntasks_per_node: 4
+      cpus_per_task: 1
+      time: "00:30:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {RUN_MINUTES: 10, SKIP_DIFF: 1}
+    cluster-48:             # one rank per core on all three nodes
+      nodes: 3
+      ntasks_per_node: 16
+      cpus_per_task: 1
+      time: "02:00:00"
+      sbatch_extra: ["--hint=nomultithread"]
+    cluster-48-8x6:         # same ranks, explicit patch shape (compare with WRF's own choice above and with 6x8, 4x12)
+      nodes: 3
+      ntasks_per_node: 16
+      cpus_per_task: 1
+      time: "02:00:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {NPROC_X: 8, NPROC_Y: 6}
+    workers-32:             # the two 128 GB nodes only (the head has half the memory channels populated... and the NFS load)
+      nodes: 2
+      ntasks_per_node: 16
+      cpus_per_task: 1
+      partition: workers
+      time: "02:00:00"
+      sbatch_extra: ["--hint=nomultithread"]
+    node-16:
+      nodes: 1
+      ntasks_per_node: 16
+      cpus_per_task: 1
+      partition: workers
+      time: "04:00:00"
+      sbatch_extra: ["--hint=nomultithread"]
+    hybrid-24x2:            # needs the dm+sm variant: WRF_VARIANTS="dmpar dm+sm" at build time
+      nodes: 3
+      ntasks_per_node: 8
+      cpus_per_task: 2
+      time: "02:00:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {VARIANT: "dm+sm"}
+    hybrid-6x8:             # one rank per L3 domain, 8 threads each
+      nodes: 3
+      ntasks_per_node: 2
+      cpus_per_task: 8
+      time: "02:00:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {VARIANT: "dm+sm", NUMTILES: 4}
+validate: {script: validate.sh}
+metrics:
+  - {name: wall_s, file: stdout.txt, regex: '^WRF_S=([0-9.]+)', unit: s, better: lower, primary: true}
+  - {name: step_mean_s, file: stdout.txt, regex: '^STEP_MEAN_S=([0-9.]+)', unit: s/step, better: lower}
+  - {name: steps, file: stdout.txt, regex: '^STEPS=([0-9]+)', unit: steps, better: higher}
+  - {name: io_write_s, file: stdout.txt, regex: '^IO_WRITE_S=([0-9.]+)', unit: s, better: lower}

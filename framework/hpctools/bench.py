@@ -13,10 +13,11 @@ from pathlib import Path
 from . import hw
 from .config import REPO, HpcError, bench_dir, load_yaml, sha256_tree, work_dir
 from .fetch import fetch
-from .software import Stack, all_stack_names, load_stack, stack_env
+from .software import Stack, all_stack_names, load_stack, opt_flags, stack_env
 
 SCRIPT_KEYS = ("build", "run", "validate")
-KNOWN_CAPS = {"c", "cxx", "fortran", "openmp", "mpi", "blas", "lapack", "fft", "hdf5", "netcdf"}
+KNOWN_CAPS = {"c", "cxx", "fortran", "openmp", "mpi", "blas", "lapack", "fft", "hdf5", "netcdf", "petsc",
+              "h5hut"}
 
 
 @dataclass
@@ -185,15 +186,26 @@ def prepare_run(b: Benchmark, stack: Stack, preset: str, args: dict[str, str], t
     if not (build_dir(b, stack) / ".stamp").exists():
         raise HpcError(f"{b.name} is not built for {stack.name}: "
                        f"run `hpc bench build {b.name} --stack {stack.name}`")
-    run_id = time.strftime("%Y%m%dT%H%M%S", time.gmtime()) + (f"-{tag}" if tag else "")
-    rdir = work_dir() / "results" / b.name / stack.name / f"{preset}-{run_id}"
-    rdir.mkdir(parents=True)
+    stamp = time.strftime("%Y%m%dT%H%M%S", time.gmtime())
+    for n in range(1000):           # runs started in the same second (--repeat) must not share a directory
+        run_id = stamp + (f"-{n}" if n else "") + (f"-{tag}" if tag else "")
+        rdir = work_dir() / "results" / b.name / stack.name / f"{preset}-{run_id}"
+        try:
+            rdir.mkdir(parents=True)
+            break
+        except FileExistsError:
+            continue
+    else:
+        raise HpcError(f"cannot create a unique run directory under {rdir.parent}")
     p = b.presets[preset]
     merged_args = {**{k: str(v) for k, v in (p.get("args") or {}).items()}, **args}
     meta = {
         "benchmark": b.name, "stack": stack.name, "stack_class": stack.klass, "preset": preset,
         "tag": tag, "run_id": run_id, "args": merged_args, "bench_dir": str(b.path),
-        "components": [c.key for c in stack.builds], "git_commit": _git("rev-parse", "HEAD"),
+        "components": [c.key for c in stack.builds],
+        "profile": stack.meta.get("profile", "generic"),
+        "opt_flags": opt_flags(stack),
+        "git_commit": _git("rev-parse", "HEAD"),
         "git_dirty": bool(_git("status", "--porcelain")), "user": os.environ.get("USER", ""),
         "submitted_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "submit_host": hw.summary(), "resources": {k: p.get(k) for k in
@@ -227,13 +239,18 @@ def job_script(b: Benchmark, stack: Stack, preset: str, rdir: Path, args: dict[s
              f"export HPC_BUILD_DIR={shlex.quote(str(build_dir(b, stack)))}",
              f"export HPC_INSTALL_DIR={shlex.quote(str(build_dir(b, stack) / 'install'))}"]
     lines += [f"export {k}={shlex.quote(v)}" for k, v in exports.items()]
+    hpc_bin = shlex.quote(str(REPO / "bin" / "hpc"))
+    # Machine state before/after the run (CPU MHz, governor, temperatures, load): spots throttling and noise.
     lines += ['cd "$HPC_RUN_DIR"',
+              f"{hpc_bin} hw snapshot > sys-before.json 2>/dev/null",
+              "hpc_t0=$(date +%s.%N)",
               f"bash {shlex.quote(str(b.script('run')))} > stdout.txt 2> stderr.txt",
-              'echo $? > run.status']
+              'echo $? > run.status',
+              "date +%s.%N | awk -v t0=\"$hpc_t0\" '{printf \"%.3f\\n\", $1 - t0}' > run.seconds",
+              f"{hpc_bin} hw snapshot > sys-after.json 2>/dev/null"]
     v = b.script("validate")
     if v is not None:
         lines += [f"bash {shlex.quote(str(v))} > validation.txt 2>&1", "echo $? > validation.status"]
-    hpc_bin = shlex.quote(str(REPO / "bin" / "hpc"))
     if b.meta.get("link_check", {}).get("enabled", True):
         # Record which BLAS/LAPACK/FFT/MPI libraries the benchmark binaries really resolve.
         lines += [f"{hpc_bin} verify-links --stack {stack.name} --install-dir \"$HPC_INSTALL_DIR\" "

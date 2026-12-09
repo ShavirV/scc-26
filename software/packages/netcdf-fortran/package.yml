@@ -1,0 +1,26 @@
+---
+# NetCDF-Fortran. Must come after hdf5 and netcdf-c in a stack's `libs:`.
+# WRF's configure wants ONE directory ($NETCDF) holding both the C and the Fortran library, so build.sh links
+# netcdf-c's files into this prefix: {prefix} is a complete NetCDF install.
+# Built in the dev container (GCC 13 + Open MPI 4.1) from the git tag v4.6.2 after autoreconf; the release tarball is unpinned.
+name: netcdf-fortran
+kind: library
+provides: [netcdf]
+requires: {compiler: true, mpi: optional}
+versions:
+  "4.6.2":
+    url: https://downloads.unidata.ucar.edu/netcdf-fortran/4.6.2/netcdf-fortran-4.6.2.tar.gz
+    sha256: ""              # not verified yet: `hpc sw fetch --trust-first-use` prints it, then pin here
+env:
+  setenv:
+    NETCDF: "{prefix}"
+    NETCDF_ROOT: "{prefix}"
+    HPC_NETCDF_ROOT: "{prefix}"
+    HPC_NETCDF_CFLAGS: "-I{prefix}/include"
+    HPC_NETCDF_LIBS: "-L{prefix}/lib -Wl,-rpath,{prefix}/lib -lnetcdff -lnetcdf"
+  prepend_path:
+    PATH: "{prefix}/bin"
+    LD_LIBRARY_PATH: "{prefix}/lib"
+    LIBRARY_PATH: "{prefix}/lib"
+    CPATH: "{prefix}/include"
+    PKG_CONFIG_PATH: "{prefix}/lib/pkgconfig"

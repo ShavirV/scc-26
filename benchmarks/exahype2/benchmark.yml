@@ -1,0 +1,42 @@
+---
+name: exahype2
+description: "Nationals: ExaHyPE 2 (Peano, pinned commit) acoustic point explosion: B1 2D OpenMP on one node, B2 3D MPI+OpenMP on three."
+needs: [c, cxx, mpi, openmp]
+class: any
+stacks:
+  allow: []
+  deny: ["vm-*", "*-apps*", "*-specfem*", "*-blis", "*-ompi4*"]     # no BLAS/HDF5 used: stacks differing only in libraries are duplicates
+build: {script: build.sh}
+link_check: {enabled: false}   # no BLAS/FFT is linked; the executables live inside the Peano trees
+run:
+  script: run.sh
+  presets:
+    smoke:                  # the README's verification run (default arguments of point-explosion.py)
+      nodes: 1
+      ntasks_per_node: 1
+      cpus_per_task: 4
+      time: "00:30:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {BENCH: verify}
+    # Benchmark 1: one node, one process, thread scaling (at least 5 configurations are required)
+    b1-t1: {nodes: 1, ntasks_per_node: 1, cpus_per_task: 1, partition: workers, exclusive: true, time: "04:00:00", sbatch_extra: ["--hint=nomultithread"], args: {BENCH: b1}}
+    b1-t2: {nodes: 1, ntasks_per_node: 1, cpus_per_task: 2, partition: workers, exclusive: true, time: "03:00:00", sbatch_extra: ["--hint=nomultithread"], args: {BENCH: b1}}
+    b1-t4: {nodes: 1, ntasks_per_node: 1, cpus_per_task: 4, partition: workers, exclusive: true, time: "02:00:00", sbatch_extra: ["--hint=nomultithread"], args: {BENCH: b1}}
+    b1-t8: {nodes: 1, ntasks_per_node: 1, cpus_per_task: 8, partition: workers, exclusive: true, time: "02:00:00", sbatch_extra: ["--hint=nomultithread"], args: {BENCH: b1}}
+    b1-t12: {nodes: 1, ntasks_per_node: 1, cpus_per_task: 12, partition: workers, exclusive: true, time: "02:00:00", sbatch_extra: ["--hint=nomultithread"], args: {BENCH: b1}}
+    b1-t16: {nodes: 1, ntasks_per_node: 1, cpus_per_task: 16, partition: workers, exclusive: true, time: "02:00:00", sbatch_extra: ["--hint=nomultithread"], args: {BENCH: b1}}
+    b1-t32-smt:             # both hardware threads of every core (no --hint=nomultithread)
+      {nodes: 1, ntasks_per_node: 1, cpus_per_task: 32, partition: workers, exclusive: true, time: "02:00:00", args: {BENCH: b1, PLACES: threads}}
+    # Benchmark 2: three nodes. The README's layout is one rank per node; the others are the rank/thread study.
+    b2-3x4: {nodes: 3, ntasks_per_node: 1, cpus_per_task: 4, exclusive: true, time: "08:00:00", sbatch_extra: ["--hint=nomultithread"], args: {BENCH: b2}}
+    b2-3x8: {nodes: 3, ntasks_per_node: 1, cpus_per_task: 8, exclusive: true, time: "06:00:00", sbatch_extra: ["--hint=nomultithread"], args: {BENCH: b2}}
+    b2-3x12: {nodes: 3, ntasks_per_node: 1, cpus_per_task: 12, exclusive: true, time: "06:00:00", sbatch_extra: ["--hint=nomultithread"], args: {BENCH: b2}}
+    b2-3x16: {nodes: 3, ntasks_per_node: 1, cpus_per_task: 16, exclusive: true, time: "06:00:00", sbatch_extra: ["--hint=nomultithread"], args: {BENCH: b2}}
+    b2-6x8: {nodes: 3, ntasks_per_node: 2, cpus_per_task: 8, exclusive: true, time: "06:00:00", sbatch_extra: ["--hint=nomultithread"], args: {BENCH: b2}}
+    b2-12x4: {nodes: 3, ntasks_per_node: 4, cpus_per_task: 4, exclusive: true, time: "06:00:00", sbatch_extra: ["--hint=nomultithread"], args: {BENCH: b2}}
+    b2-24x2: {nodes: 3, ntasks_per_node: 8, cpus_per_task: 2, exclusive: true, time: "06:00:00", sbatch_extra: ["--hint=nomultithread"], args: {BENCH: b2}}
+validate: {script: validate.sh}
+metrics:
+  - {name: run_s, file: stdout.txt, regex: '^RUN_S=([0-9.]+)', unit: s, better: lower, primary: true}
+  - {name: max_rss_gb, file: stdout.txt, regex: '^MAX_RSS_PER_NODE_GB=([0-9.]+)', unit: GB, better: lower}
+  - {name: snapshots, file: stdout.txt, regex: '^SNAPSHOT_FILES=([0-9]+)', unit: files, better: higher}

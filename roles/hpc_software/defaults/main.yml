@@ -42,3 +42,13 @@ hpc_software_packages:
   - sysstat
   - kernel-tools
   - python3-pip
+# extra build/run prerequisites of the nationals applications (kept separate so the list above stays the tested baseline)
+hpc_software_nationals_packages:
+  - tcsh                    # WRF: configure/compile are csh scripts
+  - perl                    # WRF registry and build tools
+  - time                    # /usr/bin/time -v: peak memory per node (ExaHyPE 2 submission table)
+  - git                     # benchmarks pinned to a tag/commit are cloned (llama.cpp, IO500, SPECFEM3D, ECsim-X, Peano)
+  - wget
+  - unzip
+  - bzip2
+  - xorg-x11-xauth          # MATLAB GUI over `ssh -X` (see benchmarks/matlab)

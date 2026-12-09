@@ -12,7 +12,12 @@ benchmarks/<name>/
   validate.sh     exit 0 only if the output is correct      (strongly recommended)
   README.md       source/version, competition rules, how to interpret results
   (any other files: inputs, patches, helper scripts)
+benchmarks/_shared/
+  lib.sh          helpers every benchmark may source (MPI launch line with pinning, pinned git checkout, build record, timing)
+  wrf-build.sh    the WRF build, shared by the two WRF benchmarks
 ```
+The nationals benchmarks (`hpl hpcg io500 specfem3d ecsim wrf-conus12km wrf-supercell llamacpp exahype2 matlab`) all follow this
+layout; overview, requirements matrix and status: `docs/nationals-benchmarks.md`.
 
 ## 1. Register a benchmark
 ```bash
@@ -51,6 +56,23 @@ Available: `$CC $CXX $FC $MPICC $MPICXX $MPIFC`, `$HPC_OPT_FLAGS`, `$HPC_BLAS_LI
 Builds are skipped when neither the benchmark directory nor the stack changed (`--force` to override).
 Never write library paths or compiler names into `build.sh`; use the variables so every stack works.
 
+Shared helpers (`. "$HPC_BENCH_DIR/../_shared/lib.sh"`), so that no benchmark re-implements them:
+
+| Helper | Does |
+|---|---|
+| `hpc_git_checkout <url> <tag or commit> <dir> [clone args]` | pinned clone; appends URL, ref and resolved commit to `$HPC_INSTALL_DIR/SOURCE.txt` |
+| `hpc_build_info "key: value" ...` | writes `$HPC_INSTALL_DIR/build-info.txt` (compiler, MPI, flags, libraries + your lines): the build record competition READMEs ask for |
+| `hpc_mpirun <cmd...>` / `hpc_mpi_args` | the stack's launcher with rank count, ranks per node and one core set per rank (`--map-by ppr:N:node:PE=T --bind-to core` for Open MPI, `-ppn N -bind-to core:T` for MPICH). `--arg BIND=none`, `--arg MPI_FLAGS="..."`, `--arg REPORT_BINDINGS=1` adjust it |
+| `hpc_thread_env [threads]` | `OMP_NUM_THREADS`, `OMP_PLACES=cores`, `OMP_PROC_BIND=close` and the BLAS thread variables from the preset |
+| `hpc_timed LABEL <cmd...>` | runs the command and prints `LABEL_S=<seconds>` for a metric regex |
+| `hpc_ranks`, `hpc_min_mem_kb`, `hpc_venv <dir> <pip packages>` | rank count of the preset; smallest node memory in the job; a Python environment |
+
+Sources: use `source: {url, sha256}` in `benchmark.yml` for tarballs (cached, checksum-verified, unpacked to `$HPC_SRC_DIR`) and
+`hpc_git_checkout` for projects pinned to a tag or commit. Patches, if ever needed, live in the benchmark directory and are applied
+by `build.sh`; none of the nationals benchmarks patches its source.
+Variants inside one stack (e.g. WRF `dmpar` and `dm+sm`, llama.cpp with and without BLAS) are installed side by side under
+`$HPC_INSTALL_DIR/<variant>/` and selected at run time with an argument (`--arg VARIANT=`, `--arg BIN=`).
+
 ## 5. Submit through Slurm
 ```yaml
 run:
@@ -71,7 +93,12 @@ run:
 hpc bench run my-app --stack S --preset full [--arg SIZE=200] [--tag note] [--wait]
 hpc bench run my-app --all-stacks --preset full       # one job per compatible, built stack
 hpc bench run my-app --stack S --preset smoke --local # no Slurm: run directly (debugging)
+hpc bench run my-app --stack S --preset full --repeat 3              # three jobs, three result directories
+hpc bench run my-app --all-stacks --stacks 'os-gcc14-*' --preset full # only the stacks matching the glob
 ```
+Presets describe the placement, so nothing is oversubscribed: `nodes x ntasks_per_node x cpus_per_task` never exceeds 16 physical
+cores per node, `--hint=nomultithread` keeps one task per core (SMT is on), and `partition: workers` restricts a preset to the two
+128 GB nodes. Not every benchmark should use all three nodes: give it presets for 1, 2 and 3 nodes and compare.
 `run.sh` executes in `$HPC_RUN_DIR` (stdout/stderr captured as `stdout.txt`/`stderr.txt`). Also set:
 `$HPC_NODES $HPC_NTASKS_PER_NODE $HPC_CPUS_PER_TASK $HPC_PRESET $HPC_INSTALL_DIR`. Launch MPI with
 `srun -n $((HPC_NODES*HPC_NTASKS_PER_NODE)) ...` or `mpirun` (see the stack's `$MPIRUN`).
@@ -95,8 +122,21 @@ hpc bench collect my-app                 # list runs   (--export all.json)
 hpc bench compare my-app [--preset P] [--metric NAME] [--report report.md]
 ```
 Comparison groups by (preset, args, stack) and ranks the **best** valid run per group (also shows median and run count),
-so different problem sizes are never mixed. Each run's `result.json` records the stack components, git commit
-(+dirty flag), preset/args, hardware summary of the submit host and Slurm job id.
+so different problem sizes are never mixed. Each run's `result.json` records the stack components, optimisation profile and
+flags, git commit (+dirty flag), preset/args, hardware summary of the submit host, Slurm job id and node list, the wall time of
+`run.sh`, and a machine snapshot taken before and after the run on the first node (CPU MHz min/mean/max, governor, load,
+temperatures from hwmon, free memory): look there when a run is unexpectedly slow.
+Result directories are never overwritten: every run gets `<preset>-<UTC time>[-n][-tag]`.
+
+### Experiments: every stack, repeated, compared
+```bash
+hpc bench experiment my-app --preset full --repeat 3 [--stacks 'os-*'] [--arg K=V] [--report cmp.md]
+```
+builds the benchmark for every compatible stack that is installed, runs the preset `--repeat` times per stack **one job at a
+time** (so runs do not disturb each other), then prints the comparison. Stacks that fail to build are reported and skipped.
+```bash
+hpc bench collect my-app --export runs.csv      # one row per run, metrics as columns (.json keeps the full records)
+```
 
 ## Library link verification
 After each run the framework checks which BLAS/LAPACK/FFT/MPI libraries `$HPC_INSTALL_DIR/bin/*` resolve (see
@@ -112,3 +152,6 @@ also used by `validate.yml --tags perf`. Copy the closest one with `hpc bench ne
 - Make a fast `smoke` preset (< 2 min) so changes can be checked before long runs.
 - Run each configuration more than once; `compare` shows run counts, so don't trust n=1.
 - Don't edit `framework/`, `roles/` or `software/` for benchmark-specific needs; ask instead.
+- A shortened run (fewer steps, smaller input) must say so in its output and in `validate.sh`, so it can never be mistaken for a
+  submittable result. See the `smoke` presets of `specfem3d`, `ecsim` and the WRF benchmarks.
+- State the status honestly in the benchmark README: implemented, compiled, validated, performance-validated are different things.

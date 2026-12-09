@@ -41,6 +41,11 @@ def read(path: Path) -> str:
         return ""
 
 
+def has_ipv4(iface: str) -> bool:
+    """Ports that already carry an IPv4 address (uplink, laptop link) are not mesh candidates."""
+    return bool(sh(["ip", "-4", "-br", "addr", "show", "dev", iface]).split()[2:])
+
+
 def default_route_iface() -> str:
     m = re.search(r"default .* dev (\S+)", sh(["ip", "-4", "route", "show", "default"]))
     return m.group(1) if m else ""
@@ -60,9 +65,12 @@ def probe(seconds: int) -> dict:
     end = time.time() + seconds
     while time.time() < end:
         for i, v in info.items():
-            if not v["carrier"] or i == default_route_iface():
+            if not v["carrier"] or i == default_route_iface() or has_ipv4(i):
                 continue
-            sh(["ping", "-6", "-c", "1", "-w", "1", "-I", i, "ff02::1"])
+            # No -c: with -c 1 ping stops at our own looped-back echo reply and never hears the neighbours.
+            out = sh(["ping", "-6", "-w", "2", "-I", i, "ff02::1"])
+            for ll in set(re.findall(r"from (fe80[0-9a-f:]+)", out, flags=re.I)):
+                sh(["ping", "-6", "-c", "1", "-w", "1", "-I", i, ll])      # fills the neighbour cache with its MAC
             for line in sh(["ip", "-6", "neigh", "show", "dev", i]).splitlines():
                 m = re.match(r"(fe80\S+) lladdr (\S+)", line)
                 if m and m.group(2).lower() != v["mac"] and "FAILED" not in line:
@@ -135,8 +143,12 @@ def main() -> int:
     probes = {here["hostname"]: here}
     show(here)
     for i, v in here["ifaces"].items():
+        if v["carrier"] and not v["neighbors"] and i != here["default_route_iface"] and not has_ipv4(i):
+            print(f"HINT: {i} has a link but no neighbour answered. On the other node: bring its ports up "
+                  f"(guide step 4.6), check `ip -br addr` shows an fe80:: address on it, and that firewalld/ICMPv6 "
+                  f"is not blocking.", file=sys.stderr)
         for ll in v["neighbors"].values():
-            if i == here["default_route_iface"]:
+            if i == here["default_route_iface"] or has_ipv4(i):
                 continue
             r = ssh_probe(a.user, ll, i, a.seconds)
             if r:
@@ -152,7 +164,9 @@ def main() -> int:
     if len(probes) < 3 or missing:
         print(f"\nWARNING: incomplete mesh, missing {missing or 'a node'}: check cables/LEDs (`ports --blink IFNAME`) and re-run.",
               file=sys.stderr)
-    if a.apply:
+    if a.apply and missing:
+        print("--apply skipped: the mesh is incomplete. Fix the cables/ports and run again.", file=sys.stderr)
+    elif a.apply:
         apply_bootstrap(a, probes, ports)
     return 0
 
@@ -168,8 +182,9 @@ def apply_bootstrap(a: argparse.Namespace, probes: dict, ports: dict) -> None:
         peer = ln["b"] if ln["a"] == head else ln["a"]
         ip, gw = (ln["b_ip"], ln["a_ip"]) if ln["a"] == head else (ln["a_ip"], ln["b_ip"])
         iface = ports.get(peer, {}).get(head)
-        ll = next((n for n in probes[head]["ifaces"][ports[head][peer]]["neighbors"].values()), None)
-        if not iface or not ll:
+        head_port = ports.get(head, {}).get(peer)
+        ll = next(iter(probes[head]["ifaces"][head_port]["neighbors"].values()), None) if head_port else None
+        if not iface or not ll or not head_port:
             print(f"skip {peer}: link not identified", file=sys.stderr)
             continue
         con = f"mesh-{peer}"
@@ -178,7 +193,7 @@ def apply_bootstrap(a: argparse.Namespace, probes: dict, ports: dict) -> None:
                 f"802-3-ethernet.mtu {mtu} && nmcli connection up {con}")
         print(f"applying head-link address {ip}/30 on {peer}:{iface}")
         subprocess.run(["ssh", "-t", "-o", "StrictHostKeyChecking=accept-new", "-o", "UserKnownHostsFile=/dev/null",
-                        f"{a.user}@{ll}%{ports[head][peer]}", f"sudo -n sh -c {shlex.quote(cmds)}"])
+                        f"{a.user}@{ll}%{head_port}", f"sudo -n sh -c {shlex.quote(cmds)}"])
 
 
 if __name__ == "__main__":

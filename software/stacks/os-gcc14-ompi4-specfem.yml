@@ -1,0 +1,8 @@
+---
+name: os-gcc14-ompi4-specfem
+class: open
+description: "SPECFEM3D v4.1.1: GCC 14 + OpenMPI 4.1.8 + parallel HDF5 1.14.2"
+compiler: gcc@14
+profile: znver5
+mpi: openmpi@4.1.8
+libs: [hdf5@1.14.2]

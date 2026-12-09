@@ -5,6 +5,7 @@ import json
 import platform
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 
@@ -71,3 +72,29 @@ def summary() -> dict:
             "numa_nodes", "mem_total_gib", "kernel", "smt", "governor", "thp")
     d = detect()
     return {k: d[k] for k in keys}
+
+
+def snapshot() -> dict:
+    """Cheap, root-free machine state for one moment: recorded before and after every benchmark run."""
+    mhz = [float(x.split(":")[1]) for x in _read("/proc/cpuinfo").splitlines() if x.startswith("cpu MHz")]
+    temps = {}
+    for t in sorted(Path("/sys/class/hwmon").glob("hwmon*/temp*_input")):
+        try:
+            name = (t.parent / "name").read_text().strip()
+            temps[f"{name}/{t.name[:-6]}"] = int(t.read_text()) / 1000.0
+        except (OSError, ValueError):
+            continue
+    mem = {ln.split(":")[0]: ln.split()[1] for ln in _read("/proc/meminfo").splitlines() if ":" in ln}
+    return {
+        "hostname": platform.node(),
+        "time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "loadavg": _read("/proc/loadavg"),
+        "cpu_mhz_min": min(mhz) if mhz else None,
+        "cpu_mhz_mean": round(sum(mhz) / len(mhz), 1) if mhz else None,
+        "cpu_mhz_max": max(mhz) if mhz else None,
+        "governor": _read("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor"),
+        "smt": _read("/sys/devices/system/cpu/smt/control"),
+        "thp": _read("/sys/kernel/mm/transparent_hugepage/enabled"),
+        "mem_available_kb": mem.get("MemAvailable"),
+        "temps_c": temps,
+    }

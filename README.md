@@ -32,6 +32,8 @@ software/
   profiles.yml           optimisation flag profiles (znver5, ...)    compat.yml  known-bad combinations
 framework/hpctools/      the `hpc` CLI (Python + PyYAML only)        bin/hpc  launcher
 benchmarks/<name>/       benchmark.yml build.sh run.sh validate.sh README.md  (+ _template/, blas-dgemm/ example)
+                         nationals: hpl hpcg io500 specfem3d ecsim wrf-conus12km wrf-supercell llamacpp exahype2 matlab
+benchmarks/_shared/      shell helpers shared by the benchmarks (MPI launch line, pinned checkouts, build records)
 docs/                    how it all works
 .github/workflows/ci.yml static checks only (yamllint, ansible syntax+lint, shellcheck, ruff, pytest)
 ```
@@ -67,6 +69,15 @@ hpc bench build blas-dgemm --all-stacks   # build against every compatible, inst
 hpc bench run   blas-dgemm --all-stacks --preset single-node
 hpc bench compare blas-dgemm              # ranking per stack, best valid run
 hpc verify-links --stack S <binary>       # which BLAS/MPI/FFT libs are really loaded
+```
+
+Nationals benchmarks (overview, requirements, status: [`docs/nationals-benchmarks.md`](docs/nationals-benchmarks.md)):
+```bash
+hpc sw build --stack os-gcc14-ompi5-apps --trust-first-use      # HDF5, NetCDF, PETSc, H5hut on top of GCC 14 + Open MPI 5
+hpc bench build hpcg --stack os-gcc14-ompi5-openblas
+hpc bench run   hpcg --stack os-gcc14-ompi5-openblas --preset smoke --wait
+hpc bench experiment hpcg --preset tune-48x1 --repeat 3         # every built stack, one job at a time, then the ranking
+hpc bench collect hpcg --export hpcg.csv
 ```
 
 ## Key ideas

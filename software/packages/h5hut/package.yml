@@ -1,0 +1,23 @@
+---
+# H5hut: parallel particle/field output layer of ECsim-X (on top of parallel HDF5). Must come after hdf5 in `libs:`.
+# The upstream project only has release candidates of 2.0.0; the ECsim-X README asks for >= 2.0.0.
+# The archive is a GitHub tag archive (no release tarball exists): GitHub can regenerate it, so pin the hash you get.
+# Never built here.
+name: h5hut
+kind: library
+provides: [h5hut]
+requires: {compiler: true, mpi: true}
+versions:
+  "2.0.0rc7":
+    url: https://github.com/eth-cscs/h5hut/archive/refs/tags/H5hut-2.0.0rc7.tar.gz
+    filename: h5hut-2.0.0rc7.tar.gz
+    sha256: ""              # not verified yet: `hpc sw fetch --trust-first-use` prints it, then pin here
+env:
+  setenv:
+    H5HUT_HOME: "{prefix}"
+    H5HUT_DIR: "{prefix}"
+    HPC_H5HUT_ROOT: "{prefix}"
+  prepend_path:
+    LD_LIBRARY_PATH: "{prefix}/lib"
+    LIBRARY_PATH: "{prefix}/lib"
+    CPATH: "{prefix}/include"

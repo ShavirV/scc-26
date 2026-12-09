@@ -7,6 +7,10 @@ versions:
   "5.0.6":
     url: https://download.open-mpi.org/release/open-mpi/v5.0/openmpi-5.0.6.tar.bz2
     sha256: ""          # not verified yet: `hpc sw fetch --trust-first-use` prints it, then pin here
+  # WRF's "tested configuration" in the nationals repo uses Open MPI 4.1.8: kept as a comparison point for the apps.
+  "4.1.8":
+    url: https://download.open-mpi.org/release/open-mpi/v4.1/openmpi-4.1.8.tar.bz2
+    sha256: ""          # not verified yet
 options:
   slurm: {default: "yes", values: ["yes", "no"]}      # build with Slurm support
 env:

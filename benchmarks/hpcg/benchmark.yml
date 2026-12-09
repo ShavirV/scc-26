@@ -1,0 +1,55 @@
+---
+name: hpcg
+description: "Nationals: HPCG 3.1 reference (GFLOP/s rating, >= 1800 s run); one open-source and one AMD vendor submission."
+needs: [cxx, mpi, openmp]
+class: any                  # submit the best `open` and the best `vendor` stack (see README)
+stacks:
+  allow: []
+  deny: ["vm-*", "*-apps*", "*-specfem*", "*-blis"]   # HPCG uses no BLAS: stacks differing only in libraries are duplicates
+source:
+  url: https://hpcg-benchmark.org/downloads/hpcg-3.1.tar.gz
+  sha256: ""                # not verified yet: build with --trust-first-use, then pin the printed hash here
+build: {script: build.sh}
+run:
+  script: run.sh
+  presets:
+    smoke:                  # ~1 min; HPCG marks short runs as not official, the build is still validated
+      nodes: 1
+      ntasks_per_node: 4
+      cpus_per_task: 1
+      time: "00:10:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {NX: 32, NY: 32, NZ: 32, TIME: 30, VARIANT: mpi}
+    tune-48x1:              # 5-minute runs to compare stacks, grid sizes and rank/thread splits
+      nodes: 3
+      ntasks_per_node: 16
+      cpus_per_task: 1
+      time: "00:30:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {NX: 144, NY: 144, NZ: 144, TIME: 300, VARIANT: mpi}
+    tune-6x8:
+      nodes: 3
+      ntasks_per_node: 2
+      cpus_per_task: 8
+      time: "00:30:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {NX: 288, NY: 288, NZ: 144, TIME: 300, VARIANT: omp}
+    official-48x1:          # the submission run: 1800 s minimum
+      nodes: 3
+      ntasks_per_node: 16
+      cpus_per_task: 1
+      time: "01:30:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {NX: 144, NY: 144, NZ: 144, TIME: 1800, VARIANT: mpi}
+    official-single-node:
+      nodes: 1
+      ntasks_per_node: 16
+      cpus_per_task: 1
+      time: "01:30:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {NX: 144, NY: 144, NZ: 144, TIME: 1800, VARIANT: mpi}
+validate: {script: validate.sh}
+metrics:
+  - {name: gflops, file: hpcg-summary.txt, regex: 'HPCG result is VALID with a GFLOP/s rating of=([0-9.eE+-]+)', unit: GFLOP/s, better: higher, primary: true}
+  - {name: run_time_s, file: hpcg-summary.txt, regex: 'Benchmark Time Summary::Total=([0-9.eE+-]+)', unit: s, better: higher}
+  - {name: mem_gb, file: hpcg-summary.txt, regex: 'Memory Use Information::Total memory used for data \(Gbytes\)=([0-9.eE+-]+)', unit: GB, better: higher}

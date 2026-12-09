@@ -798,3 +798,385 @@ The head has four 1 Gb BASE-T ports. One is the uplink. Three are free. The iLO 
 **Check:** `ping -c 2 192.168.102.2` on the head answers. The iLO login page opens on the laptop.
 
 **Note:** Do not put these ports into `network_mesh_links`. The cluster software ignores them.
+
+---
+
+## 20. Nationals benchmarks (new steps)
+
+Sections 0 to 19 are tested. **Section 20 is new and is not tested on the hardware.** The commands were tested only in a small
+container (not Rocky, not Slurm, one machine). Errors can occur. Use section 16.1 when a step fails.
+
+Do section 20 only after section 14 ends with `failed=0`.
+
+Each benchmark has its own page: `benchmarks/<name>/README.md`. It has the rules, the options and what was never run. Read it before the real run.
+The overview is `docs/nationals-benchmarks.md`.
+
+### 20.0 Day plan
+| Due | Benchmark | Sections |
+|---|---|---|
+| Monday 17:50 | HPL, HPCG, IO500 | 20.4, 20.5, 20.6 |
+| Tuesday | SPECFEM3D, ECsim-X | 20.8, 20.9 |
+| Wednesday | WRF, llama.cpp, MATLAB | 20.10, 20.11, 20.12 |
+| Thursday 12:00 | ExaHyPE 2 | 20.13 |
+
+The organisers still change their pages. Read the page of a benchmark again on the morning you run it: <https://github.com/chpc-tech-eval/scc-nationals26>.
+
+Build ExaHyPE 2 (20.13) early, for example on Monday evening. It has the most unknown points.
+
+### 20.1 Get the new files on the head
+The nationals files are on the branch `nationals-benchmarks`.
+
+**Do (if you used option A or C in 5.2):** On the laptop, in the folder of the repo:
+```bash
+git checkout nationals-benchmarks && git pull
+tar czf - --exclude=.git --exclude=.ansible --exclude=.venv . | ssh deploy@<HEAD_IP> 'tar xzf - -C hpc-cluster'
+```
+This does not delete the files in `inventories/` that you edited on the head, but it **replaces** them if the laptop has the same file.
+Do section 15 first and copy your Sunday values to the laptop.
+
+**Do (if you used option B, git):** On the head:
+```bash
+cd ~/hpc-cluster
+git stash          # keeps your Sunday values safe
+git fetch origin && git checkout nationals-benchmarks && git pull
+git stash pop
+```
+**Check:**
+```bash
+cd ~/hpc-cluster
+ls benchmarks
+```
+You see `hpl`, `hpcg`, `io500`, `specfem3d`, `ecsim`, `wrf-conus12km`, `wrf-supercell`, `llamacpp`, `exahype2`, `matlab`.
+
+**If the check fails:** `git stash pop` can report a conflict in a file of `inventories/`. Open the file, keep your Sunday values, then `git add <file>`.
+
+### 20.2 Install the new packages and copy the new files to all nodes
+The software playbook now installs more packages (`tcsh`, `perl`, `time`, `git`, `wget`, `unzip`, `bzip2`, `xorg-x11-xauth`). It also copies the new benchmarks to `/opt/hpc/repo`.
+The SSH role now allows X11 forwarding (MATLAB and the pictures need it).
+
+**Do:**
+```bash
+ansible-playbook playbooks/software.yml
+ansible-playbook playbooks/infrastructure.yml --tags ssh
+```
+**Check:**
+```bash
+hpc bench list
+hpc bench check
+hpc sw check
+ansible hpc_nodes -m shell -a 'rpm -q tcsh time'
+```
+`hpc bench list` shows the ten nationals benchmarks. `hpc bench check` prints `ok` on every line. `hpc sw check` prints `21 stack definition(s) valid`. The last command shows a package version on all three nodes.
+
+**Important:** Run `ansible-playbook playbooks/software.yml` again after **every** change of a file in `benchmarks/` or `software/`. The nodes use the copy in `/opt/hpc/repo`, not your folder.
+
+### 20.3 Build the MPI stack and test MPI on all three nodes
+**Do:**
+```bash
+ansible-playbook playbooks/build-software.yml -e '{"software_stacks":["os-gcc14-ompi5-openblas"]}'
+```
+This takes 30 to 60 minutes. Skip it if you did the optional MPI test in section 14.
+
+**Check:** `hpc sw stacks` shows `os-gcc14-ompi5-openblas` with `ready` (not `not built`).
+
+**Do (test the MPI start line):**
+```bash
+sudo -iu teamlead
+hpc bench build hpl --stack os-gcc14-ompi5-openblas --trust-first-use
+hpc bench run hpl --stack os-gcc14-ompi5-openblas --preset smoke --arg REPORT_BINDINGS=1 --wait
+hpc bench compare hpl --preset smoke
+```
+**Check:** The table shows one line with a GFLOPS number and no `INVALID`. The file `stderr.txt` (or `stdout.txt`) in the run directory has 4 binding lines. Each line names a different core.
+
+The run directory is `~/hpc-work/results/<benchmark>/<stack>/<preset>-<run id>/`. This is the same for all benchmarks.
+
+**Do (test three nodes):**
+```bash
+hpc bench run hpl --stack os-gcc14-ompi5-openblas --preset cluster-48x1 --arg N=40000 --arg REPORT_BINDINGS=1 --wait
+```
+**Check:** The result is valid. The binding lines name all three nodes, 16 cores on each.
+
+**If the check fails:** Open MPI can hang or fail to connect on the mesh, because each pair of nodes has its own small network. Read "Review notes" in `docs/assumptions-and-open-questions.md` (`btl_tcp_if_include`). You can pass MPI options without an edit: `--arg MPI_FLAGS="<options>"`. You can also test MPICH: build the stack `os-gcc14-mpich-openblas` and use it in the same commands.
+
+### 20.4 HPL (due Monday)
+You must hand in one open-source build and one AMD build. The AMD build needs the vendor files (20.14).
+
+**Do:**
+```bash
+hpc bench run hpl --stack os-gcc14-ompi5-openblas --preset cluster-48x1 --wait
+hpc bench run hpl --stack os-gcc14-ompi5-openblas --preset cluster-6x8 --wait
+hpc bench run hpl --stack os-gcc14-ompi5-openblas --preset workers-32x1 --wait
+hpc bench compare hpl
+```
+`N` is computed from the memory of the smallest node (80 %). The head has 64 GB and the compute nodes have 128 GB. The preset `workers-32x1` uses only the two compute nodes, so `N` is larger. Measure both.
+
+**Check:** Every line says the residual check `PASSED` (no `INVALID`). Write down the best GFLOPS.
+
+**If the check fails:** If a node runs out of memory, add `--arg MEM_FRACTION=0.70`.
+
+### 20.5 HPCG (due Monday)
+**Do:**
+```bash
+hpc bench build hpcg --stack os-gcc14-ompi5-openblas --trust-first-use
+hpc bench run hpcg --stack os-gcc14-ompi5-openblas --preset smoke --wait
+hpc bench run hpcg --stack os-gcc14-ompi5-openblas --preset tune-48x1 --wait
+hpc bench run hpcg --stack os-gcc14-ompi5-openblas --preset official-48x1 --wait
+hpc bench compare hpcg
+```
+The official run takes more than 30 minutes (the rule is 1800 seconds or more).
+
+**Check:** The official run shows a GFLOP/s number and `VALID`.
+
+### 20.6 IO500 (due Monday)
+**Decide first, before you put other data on the disks.** The head exports `/home` with the NFS option `async`. The IO500 rules say that the data must reach the disk. Read the section about the storage layout in `benchmarks/io500/README.md` and choose one option with the team. Ask an organiser if `async` is allowed.
+
+**Do:**
+```bash
+hpc bench build io500 --stack os-gcc14-ompi5-openblas
+hpc bench run io500 --stack os-gcc14-ompi5-openblas --preset smoke --wait
+hpc bench run io500 --stack os-gcc14-ompi5-openblas --preset cluster-3x4 --wait
+hpc bench compare io500
+```
+The build needs internet (it downloads IOR and pfind). Add `--arg DATADIR=<directory>` if you made a separate file system for IO500.
+
+**Check:** The run prints a `[SCORE ]` line. The run directory has the result `.tgz` that you must hand in.
+
+**Warning:** IO500 writes a lot of data. Check `df -h /home` before the run. Delete the data directory (`~/hpc-work/io500-data`) after the run.
+
+### 20.7 Build the application stacks (long)
+SPECFEM3D, ECsim-X and WRF need more libraries (HDF5, NetCDF, PETSc, H5hut). SPECFEM3D needs the old HDF5 1.14.2, so it has its own stack.
+
+**Do:** Start this in `tmux` (`sudo dnf install -y tmux`, then `tmux`), because it takes 1 to 3 hours:
+```bash
+ansible-playbook playbooks/build-software.yml -e '{"software_stacks":["os-gcc14-ompi5-specfem","os-gcc14-ompi5-apps"]}'
+```
+**Check:** `hpc sw stacks` shows both stacks with `ready`.
+
+**If the check fails:** The recipes `petsc` and `h5hut` were never built. Read the first error in the log (`/opt/hpc/sw/.logs/`). SPECFEM3D and WRF do not need them: the `-specfem` stack and the libraries `hdf5`, `netcdf-c`, `netcdf-fortran` can be built without them. Send the error text to the person who maintains this repo.
+
+### 20.8 SPECFEM3D (due Tuesday)
+**Do:**
+```bash
+hpc bench build specfem3d --stack os-gcc14-ompi5-specfem --trust-first-use
+hpc bench run specfem3d --stack os-gcc14-ompi5-specfem --preset smoke --wait
+hpc bench run specfem3d --stack os-gcc14-ompi5-specfem --preset baseline-48 --wait
+hpc bench run specfem3d --stack os-gcc14-ompi5-specfem --preset heavy-48 --wait
+hpc bench compare specfem3d
+```
+`smoke` is a small test mesh (not for hand-in). `baseline-48` is the 7700-step run. `heavy-48` is the 6000-step run.
+
+**Check:** No `INVALID`. The run directory has `OUTPUT_FILES/seismograms.h5` and `output_solver.txt`.
+
+**Do (movie, by hand):** Copy `OUTPUT_FILES/movie_surface.xmf`, `movie_surface.h5` and the map picture to a laptop that has ParaView. Follow the steps in `benchmarks/specfem3d/README.md`. Make the `.mp4`.
+
+**If the check fails:** If the build stops with a message about the HDF5 version, you used the wrong stack. Use a stack with `-specfem` in the name.
+
+### 20.9 ECsim-X (due Tuesday)
+**Do:**
+```bash
+hpc bench build ecsim --stack os-gcc14-ompi5-apps --trust-first-use
+hpc bench run ecsim --stack os-gcc14-ompi5-apps --preset smoke --wait
+for p in np1 np2 np4 np8 np16 np32; do hpc bench run ecsim --stack os-gcc14-ompi5-apps --preset $p --wait; done
+for p in np1 np2 np4 np8 np16 np32; do hpc bench run ecsim --stack os-gcc14-ompi5-apps --preset $p --arg CASE=DoubleGEM --wait; done
+python3 /opt/hpc/repo/benchmarks/ecsim/scaling-table.py two_stream
+python3 /opt/hpc/repo/benchmarks/ecsim/scaling-table.py DoubleGEM
+```
+**Check:** Each script prints the table with ranks, run time, speedup and efficiency. This is the table for the hand-in.
+
+**Note:** The third case was not published when this guide was written. Look at the organisers' page.
+
+### 20.10 WRF (due Wednesday)
+**Do (once, needs internet, about 3 GB):**
+```bash
+bash /opt/hpc/repo/benchmarks/wrf-conus12km/prepare-input.sh
+```
+**Check:** `ls /opt/hpc/cache/data/wrf/v4.4_bench_conus12km/` shows `wrfinput_d01`.
+
+**Do (build check, the small supercell case):** The WRF build takes 40 to 90 minutes.
+```bash
+hpc bench build wrf-supercell --stack os-gcc14-ompi5-apps --trust-first-use
+hpc bench run wrf-supercell --stack os-gcc14-ompi5-apps --preset check --wait
+```
+**Check:** The file `rsl.error.0000` in the run directory ends with `SUCCESS COMPLETE WRF`. You hand in this file.
+
+**Do (CONUS 12 km):**
+```bash
+hpc bench build wrf-conus12km --stack os-gcc14-ompi5-apps --trust-first-use
+hpc bench run wrf-conus12km --stack os-gcc14-ompi5-apps --preset smoke --wait
+hpc bench run wrf-conus12km --stack os-gcc14-ompi5-apps --preset cluster-48 --wait
+hpc bench compare wrf-conus12km
+```
+**Check:** The `cluster-48` run is valid. The run directory has `diffwrf.txt` (averages near 0), `rsl.out.0000`, `namelist.input`, `mpirun-command.txt` and `conus12km.png`.
+
+**Do (scaled supercell):**
+```bash
+hpc bench run wrf-supercell --stack os-gcc14-ompi5-apps --preset scaled-short --wait
+hpc bench run wrf-supercell --stack os-gcc14-ompi5-apps --preset scaled-48 --arg REFERENCE=<reference wrfout file> --wait
+```
+`scaled-short` is a 2-minute test of the large grid (not for hand-in). The organisers give the reference file.
+
+**Check:** The run is valid. The run directory has `supercell.png`.
+
+**Note:** `vizqss.py` here is our own script, and `compare.py` is the organisers' script with one fix. Their own copies do not work. Use theirs if they publish new ones. Write in the report what was broken in their instructions (the list is in `benchmarks/wrf-conus12km/README.md`).
+
+### 20.11 llama.cpp (due Wednesday)
+**Do (once, needs internet, about 12 GB):**
+```bash
+bash /opt/hpc/repo/benchmarks/llamacpp/fetch-models.sh
+```
+**Check:** The script prints `OK` for the three files. On the day the organisers give the files on local storage. Check them with `fetch-models.sh --verify <directory>`.
+
+**Do:**
+```bash
+hpc bench build llamacpp --stack os-gcc14-ompi5-openblas --trust-first-use
+hpc bench run llamacpp --stack os-gcc14-ompi5-openblas --preset smoke --wait
+for p in t1-a t1-b t2-a t2-b; do hpc bench run llamacpp --stack os-gcc14-ompi5-openblas --preset $p --wait; done
+hpc bench run llamacpp --stack os-gcc14-ompi5-openblas --preset t3-practice --wait
+hpc bench compare llamacpp
+```
+**Check:** `smoke` shows the version `0.6.0 (d812350)`. The other presets show a number (tokens per second, or requests per minute for `t3-practice`) and `FAILED=0`.
+
+**Do (test 3 for the judges):**
+```bash
+hpc bench run llamacpp --stack os-gcc14-ompi5-openblas --preset t3-serve
+```
+This keeps the servers up. The URL for the scoring script is in the file `URL.txt` in the run directory (normally `http://headnode:8080`). Stop it with `scancel <job id>`.
+
+**Note:** The real scores come from the organisers' `score.sh` and `serve_bench.py`. They are published on the day. The presets here are for practice and tuning. The rules about the model (`recipe.txt`, perplexity) are in `benchmarks/llamacpp/README.md`.
+
+### 20.12 MATLAB (due Wednesday)
+The MATLAB challenge was not published when this guide was written. Only the installation is prepared.
+
+**Do (on every node, needs internet):**
+```bash
+sudo bash /opt/hpc/repo/benchmarks/matlab/install.sh
+ssh compute1 sudo bash /opt/hpc/repo/benchmarks/matlab/install.sh
+ssh compute2 sudo bash /opt/hpc/repo/benchmarks/matlab/install.sh
+```
+**Do (on every node, licence):** Log in with `ssh -X` and run `/usr/local/MATLAB/R2026a/bin/glnxa64/MathWorksProductAuthorizer.sh`. Use the licence data from the organisers.
+
+**Do (test):**
+```bash
+hpc bench build matlab --stack os-gcc14-ompi5-openblas
+hpc bench run matlab --stack os-gcc14-ompi5-openblas --preset smoke --wait
+```
+**Check:** The run is valid and shows a number of workers.
+
+**Do (the challenge, when it is published):** Put the organisers' files in a directory in your home. Then:
+```bash
+hpc bench run matlab --stack os-gcc14-ompi5-openblas --preset node-16 --arg SCRIPT_DIR=<directory> --arg FUNCTION=<name> --wait
+```
+
+### 20.13 ExaHyPE 2 (due Thursday 12:00)
+This benchmark was never built. Start early.
+
+**Do:**
+```bash
+hpc bench build exahype2 --stack os-gcc14-ompi5-openblas --trust-first-use
+hpc bench run exahype2 --stack os-gcc14-ompi5-openblas --preset smoke --wait
+```
+**Check:** The `smoke` run is valid.
+
+**Do (benchmark 1, one node, thread scaling):**
+```bash
+for p in b1-t1 b1-t2 b1-t4 b1-t8 b1-t12 b1-t16; do hpc bench run exahype2 --stack os-gcc14-ompi5-openblas --preset $p --wait; done
+```
+**Do (benchmark 2, three nodes):**
+```bash
+for p in b2-3x4 b2-3x8 b2-3x12 b2-3x16; do hpc bench run exahype2 --stack os-gcc14-ompi5-openblas --preset $p --wait; done
+python3 /opt/hpc/repo/benchmarks/exahype2/scaling-table.py
+```
+**Check:** The script prints the two tables for the hand-in (ranks, threads, memory per node, run time).
+
+**Do (movies, by hand):**
+```bash
+bash /opt/hpc/repo/benchmarks/exahype2/render.sh <run directory> os-gcc14-ompi5-openblas
+```
+Copy the `.pvd` and `.vtu` files to a laptop with ParaView. Use **File** → **Save Animation** to make the `.mp4`.
+
+**If the check fails:** Read the section "Status" in `benchmarks/exahype2/README.md`. It lists what is not sure (for example the name of the program).
+
+### 20.14 The AMD (vendor) builds
+HPL and HPCG need one AMD build each. For the other benchmarks an AMD build is only a comparison.
+
+**Do:** Do section 12.1 (copy the AOCC and AOCL files to `/opt/hpc/cache/vendor`). Then:
+```bash
+ansible-playbook playbooks/build-software.yml -e '{"software_stacks":["vendor-gcc14-ompi5-aocl","vendor-aocc5-ompi5-aocl"]}'
+sudo -iu teamlead
+hpc bench build hpl --stack vendor-aocc5-ompi5-aocl --trust-first-use
+hpc bench run hpl --stack vendor-aocc5-ompi5-aocl --preset cluster-48x1 --wait
+hpc bench build hpcg --stack vendor-aocc5-ompi5-aocl --trust-first-use
+hpc bench run hpcg --stack vendor-aocc5-ompi5-aocl --preset official-48x1 --wait
+hpc bench compare hpl
+hpc bench compare hpcg
+```
+**Check:** The compare tables show a line for the open stack and a line for the vendor stack, with no `INVALID`.
+
+**Note:** Ask an organiser if GCC with the AMD library (`vendor-gcc14-ompi5-aocl`) counts as an AMD build. If not, use `vendor-aocc5-ompi5-aocl`.
+
+### 20.15 Compare configurations and save the results
+Do this only after the first valid run of a benchmark. Change one thing at a time.
+
+**Do:**
+```bash
+hpc bench stacks <benchmark>                                   # the stacks this benchmark can use
+hpc bench experiment <benchmark> --preset <preset> --repeat 3  # build, run 3 times on every built stack, compare
+hpc bench compare <benchmark> --preset <preset> --report report.md
+hpc bench collect <benchmark> --export results.csv             # all runs as a table (.json also works)
+```
+- A result is never overwritten. Each run has its own directory.
+- Each `result.json` records the stack, the compiler flags, the Slurm layout, and the CPU frequency and temperature before and after the run.
+- Differences of a few percent are noise. Use `--repeat 3` before you choose.
+- Other options of a benchmark are passed with `--arg NAME=VALUE`. The names are in its `README.md`.
+
+**Do (save):** Do section 15 again. Copy `~/hpc-work/results` of the user `teamlead` to a laptop every evening:
+```bash
+scp -r deploy@<HEAD_IP>:/home/teamlead/hpc-work/results ./results-<day>
+```
+
+### 20.16 New problems
+| Problem | Action |
+|---|---|
+| `hpc bench list` does not show the new benchmarks | Do 20.2 (`ansible-playbook playbooks/software.yml`). |
+| You changed a benchmark file and nothing changes | Same: run `ansible-playbook playbooks/software.yml`. Then build with `--force`. |
+| `no compatible, installed stack` or `is not built for` | Build the stack first (20.3, 20.7 or 20.14). `hpc bench stacks <benchmark>` shows the stacks it can use. |
+| Build fails with `no pinned sha256` | Add `--trust-first-use` to `hpc bench build`. |
+| A download fails in a build | The venue network can block the host. Download the file on a laptop, copy it to `/opt/hpc/cache/sources/` on the head, run the build again. |
+| MPI job hangs at the start on 2 or 3 nodes | See 20.3, "If the check fails". |
+| Job stays `PENDING` | `squeue` shows the reason. A preset with `exclusive` waits until the nodes are free. Run one benchmark at a time. |
+| A run is `INVALID` | Read `validation.txt`, `stderr.txt` and `linkcheck.txt` in the run directory. |
+| Out of memory on the head | The head has 64 GB. Use a preset on the partition `workers` (two compute nodes). |
+| SPECFEM3D build says the HDF5 version is too new | Use a `-specfem` stack (20.8). |
+| The disk is full | `df -h /home /opt/hpc`. Delete `~/hpc-work/io500-data` and old directories in `~/hpc-work/build`. |
+
+### 20.17 Command list (new)
+```bash
+ansible-playbook playbooks/software.yml                         # after every change in benchmarks/ or software/
+ansible-playbook playbooks/build-software.yml -e '{"software_stacks":["<stack>"]}'
+hpc sw stacks ; hpc bench list ; hpc bench stacks <benchmark>
+hpc bench build <benchmark> --stack <stack> --trust-first-use
+hpc bench run <benchmark> --stack <stack> --preset <preset> --wait
+hpc bench run <benchmark> --stack <stack> --preset <preset> --arg NAME=VALUE --repeat 3
+hpc bench experiment <benchmark> --preset <preset> --repeat 3
+hpc bench compare <benchmark> --preset <preset>
+hpc bench collect <benchmark> --export results.csv
+hpc hw snapshot                                                 # CPU frequency, temperature and load now
+```
+
+### 20.18 Fill-in sheet (results)
+| Benchmark | Stack | Preset | Result | Valid | Handed in |
+|---|---|---|---|---|---|
+| HPL (open) | | | GFLOPS | | |
+| HPL (AMD) | | | GFLOPS | | |
+| HPCG (open) | | | GFLOP/s | | |
+| HPCG (AMD) | | | GFLOP/s | | |
+| IO500 | | | score | | |
+| SPECFEM3D baseline | | | s | | |
+| SPECFEM3D heavy | | | s | | |
+| ECsim-X `two_stream` | | | s | | |
+| ECsim-X `DoubleGEM` | | | s | | |
+| WRF CONUS 12 km | | | s | | |
+| WRF supercell | | | s | | |
+| llama.cpp test 1 / 2 / 3 | | | | | |
+| MATLAB | | | | | |
+| ExaHyPE 2 B1 / B2 | | | s | | |

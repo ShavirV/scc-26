@@ -58,4 +58,34 @@ Record the chosen settings in the repo; `hpc hw detect` stores `lscpu`/`numactl`
   (`pmix`) are unverified. All Ansible roles are untested on Rocky 9.9.
 - Slurm 25.11.6 and the prep repo's overall procedure were taken from `chpc-tech-eval/scc`; its Intel-based performance
   conclusions are **not** reused.
-- The nationals README gives llama.cpp as "v0.6.0, commit d812350"; that does not look like upstream's tag scheme: check before building.
+- llama.cpp: checked 2026-12-06, upstream tag `v0.6.0` exists and is commit `d81235049384534c167caea52b85a694f6103d14`
+  (`benchmarks/llamacpp/build.sh` verifies it).
+
+## Review notes from the nationals integration (2026-12-06): things to test on the hardware, nothing changed in the roles
+The infrastructure was left as it is. These points came up while wiring the benchmarks to it; each is cheap to check on Sunday.
+
+1. **Open MPI over the three /30 links.** `/etc/profile.d/hpc-mpi-net.sh` sets `OMPI_MCA_btl_tcp_if_include` to all three link
+   subnets. Every node is on two of them, so each rank advertises two addresses. For a pair of nodes only one of those address
+   pairs shares a cable (e.g. head 10.77.1.1 <-> compute1 10.77.1.2); the other pair (head 10.77.2.1, compute1 10.77.3.1) is on
+   different subnets. Open MPI's TCP BTL can still try to use that second pair as an extra link; there is no direct route for it
+   (it works only through the third node, or not at all), which shows up as a hang at `MPI_Init`/first large message or as
+   "connect() ... failed". **Test:** `hpc bench run mpi-pingpong` on every node pair AND a 3-node run, with
+   `--arg REPORT_BINDINGS=1`; watch `ip -s link` on the third node for traffic that should not be there.
+   **If it misbehaves**, either of these fixes it without touching the cabling:
+   - use the identity addresses only: `OMPI_MCA_btl_tcp_if_include=10.77.0.0/24` (the `scc0` /32 addresses; the kernel routes
+     each peer over its direct cable, metric 100), or
+   - keep the link subnets and add host routes so that every peer link address is reachable
+     over the direct cable.
+   MPICH (Hydra/ch4:ofi over TCP) resolves peers by hostname -> identity address and is not affected the same way.
+2. **Open MPI 5 ignores `OMPI_MCA_oob_tcp_if_include`.** Its runtime is PRRTE: the variable is `PRTE_MCA_oob_tcp_if_include`
+   (Open MPI 4.1.x still reads the `OMPI_MCA_` name). Harmless if the default interface choice works; set both if `mpirun`
+   cannot start remote daemons.
+3. **Failover return path.** The metric-200 routes cover the identity addresses. A packet whose source is a link address
+   (e.g. 10.77.3.1) has no return route on the node that is not on that link. Only matters while a cable is down.
+4. **`roles/network` on a compute node starts with `dnf`** (NetworkManager prerequisites). That needs the default route that
+   `discover-links.py --apply` sets up; without `--apply` the first play on the compute nodes has no internet.
+5. **NFS `async` and IO500:** see `benchmarks/io500/README.md`.
+6. **Rocky release:** the nationals brief given to this integration says 9.5; this repository says 9.9 everywhere
+   (`base_expected_os_version` is empty by default, so nothing breaks, but `gcc-toolset-14` needs >= 9.5: fine either way).
+7. **`cluster-design` spreadsheet says star topology**, the repository and the team say full mesh. The repository is right;
+   fix the spreadsheet before it is submitted as design documentation.

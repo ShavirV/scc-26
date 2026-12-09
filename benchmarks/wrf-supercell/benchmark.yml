@@ -1,0 +1,65 @@
+---
+name: wrf-supercell
+description: "Nationals WRF build check and benchmark 2: em_quarter_ss supercell, stock size and scaled to 657 x 657 x 41 (9600 steps)."
+needs: [c, fortran, mpi, netcdf]
+class: any
+stacks: {allow: [], deny: []}
+source:
+  url: https://github.com/wrf-model/WRF/releases/download/v4.7.1/v4.7.1.tar.gz
+  filename: WRF-v4.7.1-release.tar.gz
+  sha256: 11186188b033d26332e31769c1f7aff9349406920a7f72eeb256d5881f7223f4
+build: {script: build.sh}
+link_check: {enabled: false}   # no BLAS/FFT is linked, and the executables live in <variant>/main, not bin/
+run:
+  script: run.sh
+  presets:
+    check:                  # section 4 of the instructions: the stock 42 x 42 case; its rsl.error.0000 is submitted
+      nodes: 1
+      ntasks_per_node: 4
+      cpus_per_task: 1
+      time: "00:30:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {SIZE: stock}
+    scaled-48:              # benchmark 2 on all 48 cores
+      nodes: 3
+      ntasks_per_node: 16
+      cpus_per_task: 1
+      time: "06:00:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {SIZE: scaled}
+    scaled-48-8x6:
+      nodes: 3
+      ntasks_per_node: 16
+      cpus_per_task: 1
+      time: "06:00:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {SIZE: scaled, NPROC_X: 8, NPROC_Y: 6}
+    scaled-workers-32:      # the two 128 GB nodes
+      nodes: 2
+      ntasks_per_node: 16
+      cpus_per_task: 1
+      partition: workers
+      time: "08:00:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {SIZE: scaled}
+    scaled-hybrid-6x8:      # dm+sm variant, one rank per L3 domain
+      nodes: 3
+      ntasks_per_node: 2
+      cpus_per_task: 8
+      time: "06:00:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {SIZE: scaled, VARIANT: "dm+sm", NUMTILES: 4}
+    scaled-short:           # NOT a competition run: the scaled grid for 2 simulated minutes (160 steps) to compare layouts quickly
+      nodes: 3
+      ntasks_per_node: 16
+      cpus_per_task: 1
+      time: "01:00:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {SIZE: scaled, RUN_MINUTES: 2}
+validate: {script: validate.sh}
+metrics:
+  - {name: wall_s, file: stdout.txt, regex: '^WRF_S=([0-9.]+)', unit: s, better: lower, primary: true}
+  - {name: step_mean_s, file: stdout.txt, regex: '^STEP_MEAN_S=([0-9.]+)', unit: s/step, better: lower}
+  - {name: steps, file: stdout.txt, regex: '^STEPS=([0-9]+)', unit: steps, better: higher}
+  - {name: ideal_s, file: stdout.txt, regex: '^IDEAL_S=([0-9.]+)', unit: s, better: lower}
+  - {name: io_write_s, file: stdout.txt, regex: '^IO_WRITE_S=([0-9.]+)', unit: s, better: lower}

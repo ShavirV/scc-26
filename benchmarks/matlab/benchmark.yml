@@ -1,0 +1,40 @@
+---
+name: matlab
+description: "Nationals: MathWorks challenge (MATLAB R2026a + Parallel Computing Toolbox). Challenge code not released yet: runner + smoke test."
+needs: []                   # no compiler stack involved: MATLAB brings its own runtime, MKL and MPI
+class: any
+stacks:
+  allow: ["os-gcc14-ompi5-openblas"]      # the stack is irrelevant; one name keeps the results in one place
+  deny: []
+build: {script: build.sh}
+link_check: {enabled: false}   # nothing is built
+run:
+  script: run.sh
+  presets:
+    smoke:                  # licence + Parallel Computing Toolbox check with the bundled parfor test
+      nodes: 1
+      ntasks_per_node: 1
+      cpus_per_task: 16
+      time: "00:20:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {SCRIPT_DIR: "", FUNCTION: scc_smoke}
+    node-16:                # the challenge code on one compute node: --arg SCRIPT_DIR=<dir> --arg FUNCTION=<name> [--arg ARGS="..."]
+      nodes: 1
+      ntasks_per_node: 1
+      cpus_per_task: 16
+      partition: workers
+      exclusive: true
+      time: "04:00:00"
+      sbatch_extra: ["--hint=nomultithread"]
+    node-32-smt:            # the same with both hardware threads visible to MATLAB
+      nodes: 1
+      ntasks_per_node: 1
+      cpus_per_task: 32
+      partition: workers
+      exclusive: true
+      time: "04:00:00"
+validate: {script: validate.sh}
+metrics:
+  - {name: elapsed_s, file: stdout.txt, regex: '^MATLAB_S=([0-9.]+)', unit: s, better: lower, primary: true}
+  - {name: workers, file: stdout.txt, regex: '^SCC_WORKERS=([0-9]+)', unit: workers, better: higher}
+  - {name: parfor_speedup, file: stdout.txt, regex: '^SCC_PARFOR_SPEEDUP=([0-9.]+)', unit: x, better: higher}

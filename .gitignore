@@ -5,6 +5,7 @@ inventories/*/host_vars/*.local.yml
 *.retry
 # Tooling
 .ansible/
+.venv/
 __pycache__/
 .pytest_cache/
 .ruff_cache/

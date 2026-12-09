@@ -1,0 +1,8 @@
+---
+name: os-gcc14-ompi5-specfem
+class: open
+description: "SPECFEM3D v4.1.1: GCC 14 + OpenMPI 5 + parallel HDF5 1.14.2 (its mesher is rejected by HDF5 >= 1.14.4)"
+compiler: gcc@14
+profile: znver5
+mpi: openmpi@5.0.6
+libs: [hdf5@1.14.2]

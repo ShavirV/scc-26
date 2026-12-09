@@ -1,0 +1,42 @@
+---
+name: ecsim
+description: "Nationals: ECsim-X (CPU branch) particle-in-cell code with PETSc field solver and H5hut output; strong-scaling runs."
+needs: [c, cxx, mpi, hdf5, petsc, h5hut]
+class: any
+stacks: {allow: [], deny: []}
+build: {script: build.sh}
+run:
+  script: run.sh
+  # One preset per rank count: the submission is a scaling table (ranks, XLEN, YLEN, ZLEN, runtime, speedup, efficiency).
+  # Choose the case with --arg CASE=two_stream|DoubleGEM|<path to .inp>; the layout with --arg XLEN=.. YLEN=.. ZLEN=..
+  presets:
+    smoke:                  # NOT a competition run: 20 cycles of two_stream to check build, PETSc and H5hut output
+      nodes: 1
+      ntasks_per_node: 4
+      cpus_per_task: 1
+      time: "00:20:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {CASE: two_stream, NCYCLES: 20}
+    np1: {nodes: 1, ntasks_per_node: 1, cpus_per_task: 1, time: "06:00:00", sbatch_extra: ["--hint=nomultithread"], args: {CASE: two_stream}}
+    np2: {nodes: 1, ntasks_per_node: 2, cpus_per_task: 1, time: "04:00:00", sbatch_extra: ["--hint=nomultithread"], args: {CASE: two_stream}}
+    np4: {nodes: 1, ntasks_per_node: 4, cpus_per_task: 1, time: "03:00:00", sbatch_extra: ["--hint=nomultithread"], args: {CASE: two_stream}}
+    np8: {nodes: 1, ntasks_per_node: 8, cpus_per_task: 1, time: "02:00:00", sbatch_extra: ["--hint=nomultithread"], args: {CASE: two_stream}}
+    np16: {nodes: 1, ntasks_per_node: 16, cpus_per_task: 1, time: "02:00:00", sbatch_extra: ["--hint=nomultithread"], args: {CASE: two_stream}}
+    np32:                   # the two compute nodes
+      nodes: 2
+      ntasks_per_node: 16
+      cpus_per_task: 1
+      partition: workers
+      time: "02:00:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {CASE: two_stream}
+    np48:                   # all three nodes; only for cases whose grid divides by the layout (not the two shipped ones)
+      nodes: 3
+      ntasks_per_node: 16
+      cpus_per_task: 1
+      time: "02:00:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {CASE: two_stream}
+validate: {script: validate.sh}
+metrics:
+  - {name: runtime_s, file: stdout.txt, regex: '^ECSIM_S=([0-9.]+)', unit: s, better: lower, primary: true}

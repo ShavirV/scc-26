@@ -1,0 +1,28 @@
+---
+# PETSc (field solver of ECsim-X). Built against the stack's MPI and BLAS/LAPACK, so "PETSc with OpenBLAS vs AOCL" is a
+# stack comparison. C/C++ only (--with-fc=0), no debugging, as the ECsim-X README recommends.
+# Needs a BLAS+LAPACK provider earlier in the stack libs (openblas, aocl; BLIS alone has no LAPACK).
+# Never built here: the source host is unreachable from the dev container.
+name: petsc
+kind: library
+provides: [petsc]
+requires: {compiler: true, mpi: true}
+versions:
+  "3.22.2":
+    url: https://web.cels.anl.gov/projects/petsc/download/release-snapshots/petsc-3.22.2.tar.gz
+    sha256: ""              # not verified yet: `hpc sw fetch --trust-first-use` prints it, then pin here
+options:
+  # Which BLAS/LAPACK this PETSc is linked against. It must name the stack's BLAS (build.sh checks $HPC_BLAS_NAME):
+  # the option exists so that the OpenBLAS and the AOCL builds get different install prefixes instead of sharing one.
+  blas: {default: openblas, values: [openblas, openblas-system, aocl-blis]}
+env:
+  setenv:
+    PETSC_DIR: "{prefix}"
+    PETSC_ARCH: ""
+    HPC_PETSC_ROOT: "{prefix}"
+  prepend_path:
+    LD_LIBRARY_PATH: "{prefix}/lib"
+    LIBRARY_PATH: "{prefix}/lib"
+    CPATH: "{prefix}/include"
+    PKG_CONFIG_PATH: "{prefix}/lib/pkgconfig"
+    CMAKE_PREFIX_PATH: "{prefix}"

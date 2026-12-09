@@ -1,0 +1,8 @@
+---
+name: os-gcc14-mpich-specfem
+class: open
+description: "SPECFEM3D v4.1.1: GCC 14 + MPICH 4.2 + parallel HDF5 1.14.2"
+compiler: gcc@14
+profile: znver5
+mpi: mpich@4.2.3
+libs: [hdf5@1.14.2]

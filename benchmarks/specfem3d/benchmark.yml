@@ -1,0 +1,63 @@
+---
+name: specfem3d
+description: "Nationals: SPECFEM3D_Cartesian v4.1.1, 2014 Orkney earthquake (baseline 7700 steps, heavy refined mesh 6000 steps)."
+needs: [c, fortran, mpi, hdf5]
+class: any
+stacks:
+  allow: ["*-specfem*"]     # stacks carrying HDF5 1.14.3: v4.1.1's mesher fails on HDF5 >= 1.14.4 (see README)
+  deny: []
+build: {script: build.sh}
+run:
+  script: run.sh
+  presets:
+    smoke:                  # NOT a competition configuration: coarse mesh, 200 steps; checks build, mesher, solver, HDF5 output
+      nodes: 1
+      ntasks_per_node: 4
+      cpus_per_task: 1
+      time: "00:30:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {MODE: baseline, NPROC_XI: 2, NPROC_ETA: 2, NSTEP: 200, SMOKE_NEX: "48x32"}
+    baseline-32:            # the decomposition shipped by the organisers (4 x 8) on the two compute nodes
+      nodes: 2
+      ntasks_per_node: 16
+      cpus_per_task: 1
+      partition: workers
+      time: "03:00:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {MODE: baseline, NPROC_XI: 4, NPROC_ETA: 8}
+    baseline-48:            # all 48 cores: 6 x 8
+      nodes: 3
+      ntasks_per_node: 16
+      cpus_per_task: 1
+      time: "03:00:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {MODE: baseline, NPROC_XI: 6, NPROC_ETA: 8}
+    baseline-16:            # one node
+      nodes: 1
+      ntasks_per_node: 16
+      cpus_per_task: 1
+      time: "06:00:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {MODE: baseline, NPROC_XI: 4, NPROC_ETA: 4}
+    heavy-48:               # stage 3: refined mesh, movie/shakemap off
+      nodes: 3
+      ntasks_per_node: 16
+      cpus_per_task: 1
+      time: "08:00:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {MODE: heavy, NPROC_XI: 6, NPROC_ETA: 8}
+    heavy-32:
+      nodes: 2
+      ntasks_per_node: 16
+      cpus_per_task: 1
+      partition: workers
+      time: "08:00:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {MODE: heavy, NPROC_XI: 4, NPROC_ETA: 8}
+validate: {script: validate.sh}
+metrics:
+  - {name: solver_s, file: stdout.txt, regex: '^SOLVER_S=([0-9.]+)', unit: s, better: lower, primary: true}
+  - {name: mesher_s, file: stdout.txt, regex: '^MESHER_S=([0-9.]+)', unit: s, better: lower}
+  - {name: databases_s, file: stdout.txt, regex: '^DATABASES_S=([0-9.]+)', unit: s, better: lower}
+  - {name: total_s, file: stdout.txt, regex: '^TOTAL_S=([0-9.]+)', unit: s, better: lower}
+  - {name: solver_internal_s, file: OUTPUT_FILES/output_solver.txt, regex: 'Total elapsed time in seconds\s*=\s*([0-9.eE+-]+)', unit: s, better: lower}
