@@ -76,3 +76,8 @@ slurm_partition: compute
 hpc_software_trust_first_use: true
 software_stacks:
   - os-gcc14-openblas
+  - os-gcc14-ompi5-openblas
+  - os-gcc14-ompi5-specfem
+  - os-gcc14-ompi5-apps
+# Vendor stacks need licence-gated archives in /opt/hpc/cache/vendor; build them with scripts/build-all-stacks.sh once supplied.
+network_dns: [8.8.8.8, 8.8.4.4]

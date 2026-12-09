@@ -1,0 +1,7 @@
+---
+name: vendor-aocc5-ompi5-hpcg
+class: vendor
+description: "AMD vendor stack for HPCG: AOCC 5 + OpenMPI 5 built with AOCC (HPCG uses no maths library)"
+compiler: aocc@5.0.0
+profile: znver5
+mpi: openmpi@5.0.6

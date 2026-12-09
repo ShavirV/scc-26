@@ -11,5 +11,8 @@ else
     args+=(CC="$CC" FC="$FC")
 fi
 ./configure "${args[@]}" CFLAGS="$HPC_OPT_FLAGS" FCFLAGS="$fflags"
+# flang (AOCC) is not recognised by libtool: it passes -soname/--whole-archive to the compiler unwrapped.
+# Making libtool use the -Wl, prefix is a no-op for gfortran/GCC, where it is already set.
+sed -i 's/^wl=""$/wl="-Wl,"/' libtool
 make -j"$HPC_JOBS"
 make install

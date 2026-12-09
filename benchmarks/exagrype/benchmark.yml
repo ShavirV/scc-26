@@ -1,0 +1,38 @@
+---
+name: exagrype
+description: "Nationals: ExaHyPE 2 Benchmark 2, ExaGRyPE CCZ4 gauge wave (FD4, RK1, enclave tasking), MPI x OpenMP on the two compute nodes."
+needs: [c, cxx, mpi, openmp]
+class: any
+stacks:
+  allow: []
+  deny: ["vm-*", "*-apps*", "*-specfem*", "*-blis", "*-ompi4*"]
+build: {script: build.sh}
+link_check: {enabled: false}
+run:
+  script: run.sh
+  presets:
+    smoke:                      # proves the build starts time stepping: stops after 3 minutes, not a result
+      nodes: 1
+      ntasks_per_node: 1
+      cpus_per_task: 4
+      partition: workers
+      time: "00:10:00"
+      sbatch_extra: ["--hint=nomultithread"]
+      args: {BENCH: b2, TIMEOUT: 180}
+    # The README's table: total core budget fixed at 2 x 16 physical cores, rank/thread decomposition varied.
+    e-2x1x16: {nodes: 2, ntasks_per_node: 1, cpus_per_task: 16, partition: workers, exclusive: true, time: "02:00:00", sbatch_extra: ["--hint=nomultithread"], args: {BENCH: b2}}
+    e-4x2x8: {nodes: 2, ntasks_per_node: 2, cpus_per_task: 8, partition: workers, exclusive: true, time: "02:00:00", sbatch_extra: ["--hint=nomultithread"], args: {BENCH: b2}}
+    e-8x4x4: {nodes: 2, ntasks_per_node: 4, cpus_per_task: 4, partition: workers, exclusive: true, time: "02:00:00", sbatch_extra: ["--hint=nomultithread"], args: {BENCH: b2}}
+    e-16x8x2: {nodes: 2, ntasks_per_node: 8, cpus_per_task: 2, partition: workers, exclusive: true, time: "02:00:00", sbatch_extra: ["--hint=nomultithread"], args: {BENCH: b2}}
+    e-32x16x1: {nodes: 2, ntasks_per_node: 16, cpus_per_task: 1, partition: workers, exclusive: true, time: "02:00:00", sbatch_extra: ["--hint=nomultithread"], args: {BENCH: b2}}
+    # Both hardware threads of every core (same decomposition idea, 64 hardware threads in total):
+    e-2x1x32-smt: {nodes: 2, ntasks_per_node: 1, cpus_per_task: 32, partition: workers, exclusive: true, time: "02:00:00", args: {BENCH: b2, PLACES: threads}}
+    e-8x4x8-smt: {nodes: 2, ntasks_per_node: 4, cpus_per_task: 8, partition: workers, exclusive: true, time: "02:00:00", args: {BENCH: b2, PLACES: threads}}
+    # Same as e-2x1x16 but with the end-time-3.0 executable, for the ParaView movie (a long run, do it once)
+    viz:
+      {nodes: 2, ntasks_per_node: 1, cpus_per_task: 16, partition: workers, exclusive: true, time: "04:00:00", sbatch_extra: ["--hint=nomultithread"], args: {BENCH: b2viz}}
+validate: {script: validate.sh}
+metrics:
+  - {name: run_s, file: stdout.txt, regex: '^RUN_S=([0-9.]+)', unit: s, better: lower, primary: true}
+  - {name: max_rss_gb, file: stdout.txt, regex: '^MAX_RSS_PER_NODE_GB=([0-9.]+)', unit: GB, better: lower}
+  - {name: snapshots, file: stdout.txt, regex: '^SNAPSHOT_FILES=([0-9]+)', unit: files, better: higher}

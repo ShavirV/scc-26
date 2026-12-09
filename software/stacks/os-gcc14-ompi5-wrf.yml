@@ -1,0 +1,8 @@
+---
+name: os-gcc14-ompi5-wrf
+class: open
+description: "WRF only: GCC 14 + OpenMPI 5 + HDF5 + NetCDF"
+compiler: gcc@14
+profile: znver5
+mpi: openmpi@5.0.6
+libs: [hdf5@1.14.6, netcdf-c@4.9.3, netcdf-fortran@4.6.2]

@@ -7,6 +7,7 @@ import pytest
 from hpctools import bench as B
 from hpctools import results
 from hpctools import software as S
+from hpctools.config import REPO as REPO_ROOT
 from hpctools.config import HpcError
 
 
@@ -235,3 +236,20 @@ def test_hw_snapshot_is_json_serialisable():
     snap = hw.snapshot()
     json.dumps(snap)
     assert "time" in snap or snap, "empty snapshot"
+
+
+def _detect_target(tmp_path, flags, vendor):
+    import subprocess
+    info = tmp_path / "cpuinfo"
+    info.write_text(f"vendor_id\t: {vendor}\nflags\t\t: {flags}\n")
+    script = REPO_ROOT / "software" / "packages" / "openblas" / "detect-target.sh"
+    out = subprocess.run(["bash", "-c", f'. "{script}"; hpc_openblas_detect_target'], env={"HPC_CPUINFO": str(info), "PATH": "/usr/bin:/bin"},
+                         capture_output=True, text=True, check=True)
+    return out.stdout.strip()
+
+
+def test_openblas_target_detection(tmp_path):
+    assert _detect_target(tmp_path, "fpu sse2 avx avx2 avx512f avx512_bf16", "AuthenticAMD") == "SKYLAKEX"   # Zen 5
+    assert _detect_target(tmp_path, "fpu avx avx2 fma", "AuthenticAMD") == "ZEN"
+    assert _detect_target(tmp_path, "fpu avx avx2 fma", "GenuineIntel") == "HASWELL"
+    assert _detect_target(tmp_path, "fpu sse2", "GenuineIntel") == "GENERIC"

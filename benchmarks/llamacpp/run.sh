@@ -51,7 +51,7 @@ bench)
     rc=${PIPESTATUS[0]}
     [ "$rc" -eq 0 ] || { tail -n 20 bench.err; exit 10; }
     # last column of the data rows: "123.45 ± 0.67"
-    ts=$(awk -F'|' '$(NF-1) ~ /±/ {split($(NF-1), a, "±"); gsub(/ /, "", a[1]); if (a[1] + 0 > best) best = a[1] + 0} END {print best}' bench.md)
+    ts=$(awk -F'|' 'NF > 2 && $(NF-1) ~ /±/ {split($(NF-1), a, "±"); gsub(/ /, "", a[1]); if (a[1] + 0 > best) best = a[1] + 0} END {print best}' bench.md)
     echo "BENCH_TS=$ts"
     echo "SCORE=$ts"
     ;;

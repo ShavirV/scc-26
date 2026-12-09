@@ -1,75 +1,91 @@
 #!/bin/bash
-# ExaHyPE 2 / Peano at the challenge commit, autotools build (option A of the organisers' README).
-# NOT YET BUILT ANYWHERE: gitlab.lrz.de was unreachable from the authoring environment. Expect to adjust flags on the
-# first real build and record them (the flags that make the build work are part of the submission).
+# ExaHyPE 2 / Peano at the challenge commit, OpenMP only (autotools by default, CMake with EXAHYPE_BUILD=cmake).
+# Benchmark 1 (acoustic point explosion, 2-D, one node). Benchmark 2 (ExaGRyPE) is the separate benchmark `exagrype`.
 #
-# Layout (everything stays under $HPC_INSTALL_DIR because the generated application Makefiles point into the tree):
-#   Peano-omp/   --with-multithreading=omp                      -> applications .../point-explosion-verify, -b1
-#   Peano-mpi/   the same plus --with-mpi=<the stack's mpicxx>  -> application  .../point-explosion-b2
-#   venv/        Python environment: Peano's requirements.txt + vtk (for the generator and the VTK converter)
-# Environment (build-time experiments):
-#   EXAHYPE_CXXFLAGS   default "$HPC_OPT_FLAGS -std=c++20 -fopenmp" (GCC/Clang). No -Ofast/-ffast-math by default.
-#   EXAHYPE_CONFIGURE  extra ./configure arguments
+# Layout under $HPC_INSTALL_DIR (the generated applications link against the Peano build tree, so it stays here):
+#   Peano/   source + build/ (core libraries, -DWITH_MULTITHREADING=omp)
+#   venv/    Python environment: Peano's requirements.txt + vtk (generator and VTK converter)
+#   apps/<name>/   the generated application: executable, GENERATE-COMMAND.txt, generated Makefile and sources
+# Build-time experiments (environment): EXAHYPE_BUILD (autotools|cmake, default autotools), EXAHYPE_CXXFLAGS (default
+#   "$HPC_OPT_FLAGS -std=c++20 -fopenmp"), EXAHYPE_CONFIGURE / EXAHYPE_CMAKE (extra configure / cmake arguments).
+# Source fixes: every *.patch in benchmarks/exahype2/patches/ is applied with `git apply`, in name order, and recorded.
 . "$HPC_BENCH_DIR/../_shared/lib.sh"
 PEANO_URL=https://gitlab.lrz.de/hpcsoftware/Peano.git
 PEANO_COMMIT=60103030c864c95eff55a3f8363b45bdef5bfeb9
 APP=applications/exahype2/acoustic/point-explosion
 B1_ARGS="--solver RusanovGlobalFixedFV --dimensions 2 --end-time 3.0 --min-depth 4 --amr-levels 0 --patch-size 16 --number-of-snapshots 20"
-B2_ARGS="--solver RusanovGlobalAdaptiveFV --dimensions 3 --end-time 5.0 --min-depth 5 --amr-levels 2 --patch-size 16 --number-of-snapshots 20"
 cxxflags="${EXAHYPE_CXXFLAGS:-$HPC_OPT_FLAGS -std=c++20 -fopenmp}"
+tree="$HPC_INSTALL_DIR/Peano"
 
-mkdir -p "$HPC_INSTALL_DIR"
-hpc_git_checkout "$PEANO_URL" "$PEANO_COMMIT" "$HPC_INSTALL_DIR/Peano-omp"
-[ "$(git -C "$HPC_INSTALL_DIR/Peano-omp" rev-parse HEAD)" = "$PEANO_COMMIT" ]
+mkdir -p "$HPC_INSTALL_DIR/apps"
+hpc_git_checkout "$PEANO_URL" "$PEANO_COMMIT" "$tree"
+[ "$(git -C "$tree" rev-parse HEAD)" = "$PEANO_COMMIT" ] || { echo "Peano is not at the pinned commit" >&2; exit 1; }
+applied=()
+for p in "$HPC_BENCH_DIR"/patches/*.patch; do
+    [ -f "$p" ] || continue
+    git -C "$tree" apply --whitespace=nowarn "$p"
+    applied+=("$(basename "$p")")
+done
 
-python3 -m venv "$HPC_INSTALL_DIR/venv"
+# Peano's generators use `match` statements: Python >= 3.10 (the README's "3.9" is wrong for this commit; Rocky 9's
+# default python3 is 3.9: `sudo dnf install python3.12`). Override with PYTHON=python3.11 etc.
+PYTHON=${PYTHON:-python3.12}
+command -v "$PYTHON" >/dev/null || { echo "need $PYTHON (>= 3.10) for Peano: sudo dnf install python3.12" >&2; exit 1; }
+"$PYTHON" -m venv "$HPC_INSTALL_DIR/venv"
 py="$HPC_INSTALL_DIR/venv/bin/python"
 "$py" -m pip install --quiet --upgrade pip
-"$py" -m pip install --quiet -r "$HPC_INSTALL_DIR/Peano-omp/requirements.txt"
+"$py" -m pip install --quiet -r "$tree/requirements.txt"
 "$py" -m pip install --quiet vtk
 "$py" -m pip freeze > "$HPC_INSTALL_DIR/python-packages.txt"
 
-# autotools bootstrap once, then copy the tree for the MPI build (autotools builds in-tree)
-( cd "$HPC_INSTALL_DIR/Peano-omp" \
-  && libtoolize && aclocal && autoconf && autoheader && cp src/config.h.in . && automake --add-missing )
-cp -R "$HPC_INSTALL_DIR/Peano-omp" "$HPC_INSTALL_DIR/Peano-mpi"
+# The Python side of Peano, set BEFORE the core build (README: "export the path and continue on"): the `peano4` package is
+# in src/, the ExaHyPE generators in python/. The venv goes first on PATH so a bare `python3` in Peano's Makefiles is it.
+export PYTHONPATH="$tree/python:$tree/src${PYTHONPATH:+:$PYTHONPATH}"
+export VIRTUAL_ENV="$HPC_INSTALL_DIR/venv" PATH="$HPC_INSTALL_DIR/venv/bin:$PATH"
+"$py" -c 'import peano4.api, exahype2' || { echo "Peano's python packages are not importable (PYTHONPATH=$PYTHONPATH)" >&2; exit 1; }
 
-build_tree() {          # $1 = tree, rest = extra configure arguments
-    local tree=$1
-    shift
+# Core libraries. autotools (README option A) is the default: it built cleanly on the head node. EXAHYPE_BUILD=cmake selects option B.
+mode=${EXAHYPE_BUILD:-autotools}
+if [ "$mode" = cmake ]; then
+    # shellcheck disable=SC2086  # EXAHYPE_CMAKE is intentionally word-split
+    cmake -S "$tree" -B "$tree/build" -DCMAKE_BUILD_TYPE=Release -DENABLE_EXAHYPE=ON -DENABLE_BLOCKSTRUCTURED=ON \
+        -DENABLE_LOADBALANCING=ON -DWITH_MULTITHREADING=omp -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" \
+        -DCMAKE_CXX_FLAGS="$cxxflags" ${EXAHYPE_CMAKE:-}
+    cmake --build "$tree/build" -j "$HPC_JOBS"
+    export PEANO_CMAKE_BUILD_DIR="$tree/build"
+else
     ( cd "$tree" || exit 1
-      # shellcheck disable=SC2086
+      libtoolize && aclocal && autoconf && autoheader && cp src/config.h.in . && automake --add-missing
+      # shellcheck disable=SC2086  # EXAHYPE_CONFIGURE is intentionally word-split
       ./configure --enable-exahype --enable-blockstructured --enable-loadbalancing --with-multithreading=omp \
-          CXX="$CXX" CC="$CC" CXXFLAGS="$cxxflags" LDFLAGS="-fopenmp" "$@" ${EXAHYPE_CONFIGURE:-}
+          CXX="$CXX" CC="$CC" CXXFLAGS="$cxxflags" LDFLAGS="-fopenmp" ${EXAHYPE_CONFIGURE:-}
       make -j "$HPC_JOBS" )
-}
+fi
 
-# Generate one application directory and find the executable it built (the README calls it both ./acoustic_release
-# and ./Acoustic.Release; whichever file appears is recorded in EXECUTABLE).
-generate() {            # $1 = tree, $2 = name, rest = point-explosion.py arguments
-    local tree=$1 name=$2 dir exe
-    shift 2
-    dir="$tree/$APP-$name"
-    cp -R "$tree/$APP" "$dir"
+# generate_app <name> <point-explosion.py arguments...>: generate in place, run make, keep the result under apps/<name>
+generate_app() {
+    local name=$1 dir="$tree/$APP" out exe
+    shift
+    out="$HPC_INSTALL_DIR/apps/$name"
     ( cd "$dir" || exit 1
+      make clean >/dev/null 2>&1 || true
+      rm -f Acoustic.Release
       echo "python3 point-explosion.py $*" > GENERATE-COMMAND.txt
-      PYTHONPATH="$tree/python" "$py" point-explosion.py "$@" )
-    exe=$(find "$dir" -maxdepth 1 -type f -perm -u+x ! -name '*.py' ! -name '*.sh' -newer "$dir/GENERATE-COMMAND.txt" | head -n1)
-    [ -n "$exe" ] || { echo "no executable was produced in $dir (does the generator need 'make' to be run here?)"; ls -la "$dir"; return 1; }
-    echo "$exe" > "$HPC_INSTALL_DIR/EXECUTABLE-$name"
-    echo "$name: $exe"
+      "$py" point-explosion.py "$@"
+      make -j "$HPC_JOBS" )
+    exe=$(find "$dir" -maxdepth 1 -type f -perm -u+x ! -name '*.py' ! -name '*.sh' ! -name '*.o' -newer "$dir/GENERATE-COMMAND.txt" | head -n1)
+    [ -n "$exe" ] || { echo "no executable was produced in $dir" >&2; ls -la "$dir" >&2; return 1; }
+    mkdir -p "$out"
+    cp "$exe" "$out/"
+    cp "$dir/GENERATE-COMMAND.txt" "$dir/Makefile" "$out/" 2>/dev/null || true
+    echo "$out/$(basename "$exe")" > "$HPC_INSTALL_DIR/EXECUTABLE-$name"
+    echo "$name: $out/$(basename "$exe")"
 }
 
-build_tree "$HPC_INSTALL_DIR/Peano-omp"
-generate "$HPC_INSTALL_DIR/Peano-omp" verify
+generate_app verify                      # the README's verification run: default arguments
 # shellcheck disable=SC2086
-generate "$HPC_INSTALL_DIR/Peano-omp" b1 $B1_ARGS
+generate_app b1 $B1_ARGS
 
-build_tree "$HPC_INSTALL_DIR/Peano-mpi" --with-mpi="$MPICXX"
-# shellcheck disable=SC2086
-generate "$HPC_INSTALL_DIR/Peano-mpi" b2 $B2_ARGS
-
-cp "$HPC_INSTALL_DIR/Peano-omp/config.log" "$HPC_INSTALL_DIR/config-omp.log"
-cp "$HPC_INSTALL_DIR/Peano-mpi/config.log" "$HPC_INSTALL_DIR/config-mpi.log"
-hpc_build_info "peano: $PEANO_COMMIT" "cxxflags: $cxxflags" "configure: --enable-exahype --enable-blockstructured --enable-loadbalancing --with-multithreading=omp [--with-mpi=$MPICXX] ${EXAHYPE_CONFIGURE:-}" \
-    "b1: $B1_ARGS" "b2: $B2_ARGS" "python: $("$py" --version 2>&1)" "cmake: $(cmake --version 2>/dev/null | head -n1)"
+hpc_build_info "peano: $PEANO_COMMIT" "cxxflags: $cxxflags" "build system: $mode" \
+    "configure: --enable-exahype --enable-blockstructured --enable-loadbalancing --with-multithreading=omp ${EXAHYPE_CONFIGURE:-} (autotools) / cmake -DENABLE_EXAHYPE=ON ... -DWITH_MULTITHREADING=omp ${EXAHYPE_CMAKE:-}" \
+    "b1: $B1_ARGS" "patches: ${applied[*]:-none}" "python: $("$py" --version 2>&1)" "cmake version: $(cmake --version | head -n1)"

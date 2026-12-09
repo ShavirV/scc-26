@@ -10,6 +10,9 @@ fflags="$HPC_OPT_FLAGS"
     CFLAGS="$HPC_OPT_FLAGS" FCFLAGS="$fflags" FFLAGS="$fflags" \
     CPPFLAGS="-I$nc/include -I$h5/include" \
     LDFLAGS="-L$nc/lib -Wl,-rpath,$nc/lib -L$h5/lib -Wl,-rpath,$h5/lib"
+# flang (AOCC) is not recognised by libtool: it passes -soname/--whole-archive to the compiler unwrapped.
+# Making libtool use the -Wl, prefix is a no-op for gfortran/GCC, where it is already set.
+sed -i 's/^wl=""$/wl="-Wl,"/' libtool
 make -j"$HPC_JOBS"
 make install
 # One prefix with both libraries (what WRF's $NETCDF expects): link the C library's files in.
